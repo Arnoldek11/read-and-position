@@ -1,0 +1,20 @@
+# Competition data must never be committed
+data/
+*.parquet
+*.jsonl
+*.jsonl.gz
+*.jsonl.zip
+# Generated outputs (only reports/final/ is versioned)
+reports/*
+!reports/final/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.ipynb_checkpoints/
+.env

@@ -1,0 +1,21 @@
+# Roadmap (solo)
+
+Deadline per participant repos: **18 Dec 2026**. Verify on the submission page.
+Rule: get a working end-to-end slice on **one match (1925299)** before scaling.
+
+| # | Milestone | Target | Status |
+|---|---|---|---|
+| M0 | Scaffold, data layer, sync, orientation, reach model, tests | 29 Nov | ✅ done |
+| M1 | Schema audit notebook (`00_schema_audit`), `docs/data_notes.md` complete | 30 Nov | ⏳ |
+| M2 | Feature table + tracking-only next-action model + baselines, LOMO over 20 matches | 3 Dec | ⏳ |
+| M3 | Pose features + lead-time analysis + calibration (2 pose matches) | 6 Dec | ⏳ |
+| M4 | ETC: value(action) + completion that depends on defender positions | 8 Dec | ⏳ |
+| M5 | Ghost defender, PVL, unseen/misplaced split, sensitivity grid | 12 Dec | ⏳ |
+| M6 | Hero figure, accuracy-vs-lead-time figure, README (≤ 1000 words), clean-clone test | 16 Dec | ⏳ |
+| M7 | Buffer + submit | 18 Dec | ⏳ |
+
+Cut list if late (in order): HTML replay → simulated annealing → GNN → per-team zone tables.
+
+## To verify on the submission page
+- [ ] Deadline and submission format.
+- [ ] Whether `opendata/aggregates/` (season physical) may be used as player priors.
