@@ -25,3 +25,17 @@ FOV focus ±60°, peripheral ±100°; reaction 0.2 s when seen, +0.35 s when uns
 v_max 7 m/s, a_max 4 m/s², horizon 1.0 s. Taken from the spec and the pitch-control literature,
 not fitted. Sensitivity grid: horizon {0.5, 1.0, 1.5} s, focus cone {45, 60, 90}°, unseen delay
 {0.2, 0.35, 0.5} s.
+
+## D-005 (29 Nov 2026): Layer 1 candidates = all teammates + shot; carry is not a label
+*Deviation from the spec, which proposed Game Intelligence options + carry + shot.*
+- **Candidates at t:** every teammate on the pitch, plus `shot` when the carrier is ≤ 35 m from
+  goal. Reasons: (1) SkillCorner's option list is built over the whole possession (an option's
+  window may start after t, so listing it at t leaks the future); (2) it misses the actual
+  receiver in 5.7% of passes (all 20 matches). GI values (`gi_live`, `sc_xthreat`, `sc_xpass`)
+  are kept as a separate model variant and as the "highest xThreat" baseline.
+- **No carry label:** a `player_possession` always ends in a pass, shot, loss, clearance or foul,
+  so "carry" is never the executed action. Training set = open-play possessions ending in a
+  pass to a known target or a shot (16,072 passes + 526 shots before the open-play filter).
+  The carrier keeping the ball is valued in Layer 2 instead.
+- **Sampling:** every 2nd frame over the last 2.0 s before release (frame_end).
+  Median possession is 1.2 s, so long lead times have fewer frames; counts are reported per bin.

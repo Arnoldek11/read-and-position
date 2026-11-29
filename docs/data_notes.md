@@ -64,12 +64,27 @@ by the same author, on the same data snapshot, and are re-checked by `reproduce.
 - **Leakage caution:** `xthreat` / `xpass_completion` are one value per option (not per frame),
   and `targeted` / `received` are outcomes. Only geometry from frames ≤ *t* goes into the
   tracking-only model; SkillCorner values are tested as a separate variant.
-- To check in M2: share of executed passes whose receiver appears as a passing option
-  (SkillCorner lists only the options it detected, not every teammate).
+- **Receiver coverage:** the intended pass target is a listed option in **94.3%** of passes
+  (all 20 matches; 95.6% in 1925299). SkillCorner lists only the options it detected.
+- **Option windows start late:** 38.6% of options (1925299) start after their possession starts,
+  so "listed for this possession" is future information at earlier frames (DECISIONS D-005).
+- Possession end types (all 20): pass 16,072 · possession_loss 1,475 · shot 526 ·
+  clearance 341 · foul_suffered 222 · unknown 74. Median possession 1.2 s (IQR 0.5–2.2 s).
+
+## Checks run in `notebooks/00_schema_audit.ipynb` (1925299)
+
+| Check | Result |
+|---|---|
+| Tracking frame step | 0.100 s; periods 10–30,240 and 30,250–61,300 |
+| Tracking `is_detected` share | 0.579 (the rest is extrapolated) |
+| Event vs carrier tracking XY, raw → rotated | 0.50 m → 0.19 m median (n = 1,050) |
+| Pose midHip vs tracking XY | 0.23 m median, p95 0.79 m, 3.5% > 1 m |
+| Orientation sign (sprints > 5.5 m/s): angle to velocity | torso 12.9°, hips 11.1°, head 28.1° median; > 90° in 0.2% / 0.1% / 2.0% → sign correct |
+| Pose joints | 29 (incl. ankles, heels, toes for a plant-foot proxy) |
 
 ## Open questions
 
-- [ ] Coverage of targeted receiver among listed passing options (M2).
+- [x] Coverage of targeted receiver among listed passing options: 94.3%.
 - [ ] How `on_ball_engagement` (pressing) can serve as a defender-side sanity check for PVL.
 - [ ] Player physical priors (top speed) from `opendata/aggregates/`: confirm that they are
       allowed (same competition data) and how they map to `player_id`.
