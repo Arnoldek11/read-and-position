@@ -15,8 +15,10 @@ import time
 
 import numpy as np
 
+from readpos.features import FEATURES
 from readpos.io import POSE_MATCHES, available_matches, load_match
 from readpos.paths import reports_dir
+from readpos.predict import ModelConfig, baselines, feature_table, frame_metrics, lomo
 
 QUICK_MATCH = 1925299
 
@@ -58,7 +60,24 @@ def main() -> None:
     checks = data_layer_checks(matches)
     (rep / f"data_layer_{a.mode}.json").write_text(json.dumps(checks, indent=2))
 
-    for stage in ("predict (M2-M3)", "threat (M4)", "PVL (M5)", "figures (M6)"):
+    print("== predict: tracking-only next-action model")
+    if a.mode == "quick":  # one fold: train on the other matches, test on QUICK_MATCH
+        t0 = time.time()
+        T = feature_table(available_matches())
+        pred = T[["match_id", "sample_id", "cand_id", "label", "lead_s", "is_shot"]].copy()
+        pred = pred.join(baselines(T))
+        pred["p_tracking"] = lomo(T, ModelConfig(features=FEATURES), "tracking",
+                                  matches=[QUICK_MATCH])
+        pred = pred[pred.match_id == QUICK_MATCH]
+        cols = ["p_uniform", "p_nearest", "p_sc_xthreat", "p_tracking"]
+        summary = {c: {m: round(float(frame_metrics(pred, c)[m].mean()), 4)
+                       for m in ("logloss", "top1", "brier")} for c in cols}
+        (rep / "predict_quick.json").write_text(json.dumps(summary, indent=2))
+        print(json.dumps(summary, indent=1), f"({time.time() - t0:.0f} s)")
+    else:
+        print("   run: python scripts/run_predict.py  (20-fold LOMO, slow)")
+
+    for stage in ("pose model (M3)", "threat (M4)", "PVL (M5)", "figures (M6)"):
         print(f"== {stage}: not implemented yet, skipped")
 
 
