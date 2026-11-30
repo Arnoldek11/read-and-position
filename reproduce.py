@@ -12,17 +12,23 @@ from __future__ import annotations
 import argparse
 import json
 import runpy
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from readpos.features import FEATURES
 from readpos.io import POSE_MATCHES, available_matches, load_match
+from readpos.optimise import GhostConfig, pvl
 from readpos.paths import reports_dir
 from readpos.predict import ModelConfig, baselines, feature_table, frame_metrics, lomo
+from readpos.threat import fit_threat_model
 
 QUICK_MATCH = 1925299
+QUICK_POSS = 150  # possessions for the quick PVL run
+HERO = "1925299:55:51043"  # README fig. 1 (largest unseen-only PVL in the full pose run)
 
 
 def data_layer_checks(match_ids: list[int]) -> dict:
@@ -82,8 +88,37 @@ def main() -> None:
     print("== pose: lead-time gain on the two pose matches (scripts/run_pose.py)")
     runpy.run_path(str(Path(__file__).parent / "scripts" / "run_pose.py"), run_name="__main__")
 
-    for stage in ("threat (M4)", "PVL (M5)", "figures (M6)"):
-        print(f"== {stage}: not implemented yet, skipped")
+    print("== threat: xG, pass completion and value grid (fit on all matches, cached)")
+    t0 = time.time()
+    model = fit_threat_model(available_matches())
+    print(f"   xg_coef {np.round(model.xg_coef, 3)}  pass_coef {np.round(model.pass_coef, 3)}"
+          f" ({time.time() - t0:.0f} s)")
+
+    scripts = Path(__file__).parent / "scripts"
+    if a.mode == "quick":
+        print(f"== PVL: ghost defender on {QUICK_MATCH} ({QUICK_POSS} possessions, pose model)")
+        t0 = time.time()
+        rp = runpy.run_path(str(scripts / "run_pvl.py"))
+        m = load_match(QUICK_MATCH, pose=True)
+        P = pd.read_parquet(rep / "pose_lomo.parquet")
+        rows = rp["subsample"](rp["rows_with_probs"](QUICK_MATCH, P, "p_pose"), QUICK_POSS)
+        out = {}
+        for orient in ("auto", "velocity"):
+            R = pvl(m, rows, model, "p_pose", GhostConfig(orientation=orient))
+            out[orient] = {"defender_frames": len(R), "pvl_mean": float(R.pvl.mean()),
+                           "unseen_share": float(R.unseen.mean()),
+                           "unseen_pvl_share": float(R.pvl_unseen.sum() / R.pvl.sum())}
+        (rep / "pvl_quick.json").write_text(json.dumps(out, indent=2))
+        print(json.dumps(out, indent=1), f"({time.time() - t0:.0f} s)")
+    else:
+        print("== PVL: all matches + pose comparison + sensitivity (slow, ~80 min)")
+        sys.argv = ["run_pvl.py", "--sensitivity"]
+        runpy.run_path(str(scripts / "run_pvl.py"), run_name="__main__")
+        runpy.run_path(str(scripts / "pvl_stability.py"), run_name="__main__")
+
+    print("== figures: reports/final/fig1_hero.png, fig2_lead_time.png")
+    sys.argv = ["make_figures.py"] + (["--hero", HERO] if a.mode == "quick" else [])
+    runpy.run_path(str(scripts / "make_figures.py"), run_name="__main__")
 
 
 if __name__ == "__main__":
