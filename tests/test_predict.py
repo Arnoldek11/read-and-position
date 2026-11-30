@@ -35,3 +35,13 @@ def test_nearest_baseline_is_a_distribution():
                       "dist_rank": [2, 1, 3]})
     b = baselines(t)
     assert b.p_nearest.sum() == pytest.approx(1) and b.p_nearest.idxmax() == 1
+
+
+def test_lead_time_gain_on_shifted_curve():
+    from readpos.predict import lead_time_gain
+
+    lead = np.round(np.arange(0, 2.01, 0.2), 1)
+    ref = pd.Series(0.5 - 0.1 * lead, index=lead)
+    new = pd.Series(0.5 - 0.1 * (lead - 0.4), index=lead)  # same curve, 0.4 s earlier
+    g = lead_time_gain(ref, new).dropna()
+    assert len(g) > 3 and np.allclose(g, 0.4)

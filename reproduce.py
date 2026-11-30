@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import runpy
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -77,7 +79,10 @@ def main() -> None:
     else:
         print("   run: python scripts/run_predict.py  (20-fold LOMO, slow)")
 
-    for stage in ("pose model (M3)", "threat (M4)", "PVL (M5)", "figures (M6)"):
+    print("== pose: lead-time gain on the two pose matches (scripts/run_pose.py)")
+    runpy.run_path(str(Path(__file__).parent / "scripts" / "run_pose.py"), run_name="__main__")
+
+    for stage in ("threat (M4)", "PVL (M5)", "figures (M6)"):
         print(f"== {stage}: not implemented yet, skipped")
 
 
