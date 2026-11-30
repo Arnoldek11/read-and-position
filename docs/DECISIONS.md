@@ -55,3 +55,26 @@ frames and on frames where the carrier has pose at t.
 Pose features (carrier only, frames t and t − 0.5 s): off-axis angle of head / torso / hip to each
 candidate, turning toward it, head–torso difference, angular speed, trunk lean toward it, min
 foot (heel→toe) angle, ankle offset toward it.
+
+## D-007 (30 Nov 2026): Layer 2 and Layer 3 definitions
+**ETC(t)** = Σ_c P(c|t) · S_c · value_c, in expected goals, attacking frame.
+- Pass: S_c = logistic P(completion) on time margins computed from *static* defender positions
+  (ball 15 m/s; defender reaction 0.2 s, 7 m/s, 4 m/s², 1 m reach): min margin over the lane, margin
+  at the receiver, length. Fitted on 14,574 open-play passes: AUC 0.861, Brier 0.099 (0.131 base).
+- Pass value: V(receiver spot) = smoothed (5 m cells, σ = 1 cell, symmetric in y) mean of own-shot
+  xG in the 10 s after a possession starts there, until the opponent has the ball.
+- Shot: S = 1, value = xG(distance, goal-mouth angle, defenders in the carrier–post–post
+  triangle). 526 shots, 64 goals: AUC 0.738.
+- Failed passes are worth 0 (no counter-attack term). Carry is not a separate action (D-005).
+- All three are fitted once on the 20 matches (descriptive value functions, not evaluated as
+  predictors).
+
+**Ghost defender:** state at t0 = t − h (h = 1.0 s): position, smoothed velocity, orientation;
+reachable set = grid points (0.5 m) the reach model gets to by t, plus the actual position (so
+PVL ≥ 0). Layer 1 probabilities are held fixed (the carrier's intent does not react to the ghost),
+all other players fixed, goalkeepers excluded. One frame per possession, lead closest to 0.6 s.
+**Perception:** unseen if the ball at t0 is beyond the peripheral angle (±100°) of the defender's
+facing; unseen adds 0.35 s reaction. Orientation: pose head yaw, else torso yaw, else direction of
+travel (≥ 1 m/s); unknown counts as seen.
+**Main table uses velocity orientation and tracking-only probabilities on all 20 matches** (one
+consistent method); the pose version on the two pose matches is the proof of concept.
