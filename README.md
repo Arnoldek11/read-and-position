@@ -26,11 +26,10 @@ from where they were 1 s earlier. Three layers:
    leave-one-match-out over 20 matches. On the two matches with **body pose**, a stacked second
    stage adds carrier head, torso, hip, lean and foot orientation.
 2. **Evaluate.** Expected threat conceded, ETC = Σ P(action) × P(success | defenders) ×
-   value(action), in expected goals. Pass success comes from a logistic model on defender
-   time-to-intercept margins (AUC 0.86); the value of a pass is a smoothed grid of the xG the team
-   generates in the next 10 s from the reception spot; shots use a simple xG with blockers
-   (AUC 0.74). Because pass success depends on where defenders stand, moving one defender
-   changes ETC.
+   value(action), in expected goals. Pass success: logistic model on defender time-to-intercept
+   margins (AUC 0.86). Pass value: smoothed grid of the xG generated in the next 10 s from the
+   reception spot. Shots: simple xG with blockers (AUC 0.74). Pass success depends on where
+   defenders stand, so moving one defender changes ETC.
 3. **Counterfactual.** The ghost defender: from position, velocity and orientation at t − 1 s,
    a kinematic reach model (reaction 0.2 s, 7 m/s, 4 m/s²) defines every spot reachable by t on
    a 0.5 m grid. PVL = ETC(actual) − min over that set. If the ball was outside the defender's
@@ -47,14 +46,19 @@ direction carries a third of the gain. The advantage fades beyond about 1.2 s.
 
 ![Accuracy vs lead time](reports/final/fig2_lead_time.png)
 
-*Figure 2. Top-1 accuracy of the next-action model by time before the pass or shot, with 90%
-bootstrap bands over possessions (2 pose matches, 10,727 frames; each match tested with a model
-trained without it).*
+*Figure 2. Top-1 accuracy by time before the pass or shot, 90% bootstrap bands (2 pose
+matches, 10,727 frames; each match tested with a model trained without it).*
 
-**Where positioning costs goals.** Over 150,350 defender-frames (20 matches), the mean ETC is
-9.9 mxG per frame and the mean PVL 0.21 mxG; 27% of defender-frames are already optimal. PVL is
-twelve times higher in the defensive third than in midfield, and highest at set plays (0.81),
-quick breaks (0.63) and in a low block (0.52), against 0.02 in a high block.
+**Where positioning costs goals.** Over 150,350 defender-frames (20 matches), mean PVL is 0.21
+mxG; 27% of defender-frames are already optimal. PVL is twelve times higher in the defensive
+third than in midfield.
+
+**Teams.** Counting only the most misplaced defender at each moment, one better-placed
+defender would have removed **9.6%** of the threat a team faces at decision moments: 15% against
+direct play, 11% in transition, 6.5% in a high block. Centre-backs hold half of it, but the mix
+differs: full-backs carry 35% at Wellington, forwards 25% at Perth. Teams range from 8.4%
+(Melbourne City) to 11.6% (Newcastle), mostly within each other's intervals. The threat measure
+itself tracks reality: per team-match it correlates 0.77 with shots conceded.
 
 **Is it a skill?** Split by match, a defender's mean PVL correlates at 0.70 between halves, but
 mostly because of role: centre-backs simply stand where threat is high. After subtracting the
@@ -66,11 +70,11 @@ few matches.
 defender looks: median 36° from the pose head yaw, more than 90° off in 13% of frames (defenders
 backpedal and check over the shoulder). With direction of travel, 12% of defender-frames are
 "unseen", carrying 10% of PVL; with pose, only **3.5%, carrying 2%**. Most lost value is plain
-misplacement; tracking alone would overstate the vision cost about threefold. The 2–6% unseen share holds across a sensitivity grid (horizon 0.5–1.5 s, field of view
-±80–120°, extra delay 0.2–0.5 s); absolute PVL scales with the horizon.
+misplacement; tracking alone would overstate the vision cost about threefold. The unseen share stays at 2–6% across a sensitivity grid (horizon, field of view, delay).
 
 Details: [results_predict](docs/results_predict.md), [results_pose](docs/results_pose.md),
-[results_pvl](docs/results_pvl.md), [design decisions](docs/DECISIONS.md),
+[results_pvl](docs/results_pvl.md), [results_teams](docs/results_teams.md),
+[design decisions](docs/DECISIONS.md),
 [data audit](docs/data_notes.md).
 
 ## Limitations
@@ -81,8 +85,7 @@ Details: [results_predict](docs/results_predict.md), [results_pose](docs/results
 - One defender is moved at a time (no joint team optimum); pass physics are static and failed
   passes are worth zero (no counter-attack value).
 - "Seen" is a cone around head yaw; eye movement and scanning rhythm are not observed.
-- Pose lowers accuracy slightly at 1.8–2.0 s before release (the stage-2 model over-trusts the
-  carrier's body far from the pass).
+- Pose slightly lowers accuracy 1.8–2.0 s before release.
 - Carries are not predicted: each sample is labelled by the pass or shot that ends the
   possession.
 

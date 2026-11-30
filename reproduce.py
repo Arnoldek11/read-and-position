@@ -115,6 +115,7 @@ def main() -> None:
         sys.argv = ["run_pvl.py", "--sensitivity"]
         runpy.run_path(str(scripts / "run_pvl.py"), run_name="__main__")
         runpy.run_path(str(scripts / "pvl_stability.py"), run_name="__main__")
+        runpy.run_path(str(scripts / "run_teams.py"), run_name="__main__")
 
     print("== figures: reports/final/fig1_hero.png, fig2_lead_time.png")
     sys.argv = ["make_figures.py"] + (["--hero", HERO] if a.mode == "quick" else [])
