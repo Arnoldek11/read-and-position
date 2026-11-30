@@ -11,7 +11,7 @@ Rule: get a working end-to-end slice on **one match (1925299)** before scaling.
 | M3 | Pose features + lead-time analysis + calibration (2 pose matches) | 6 Dec | ✅ done (30 Nov): +11 pts top-1 at 0.4 s, see results_pose.md |
 | M4 | ETC: value(action) + completion that depends on defender positions | 8 Dec | ✅ done (30 Nov): pass AUC 0.86, xG AUC 0.74 (D-007) |
 | M5 | Ghost defender, PVL, unseen/misplaced split, sensitivity grid | 12 Dec | ✅ done (30 Nov): see results_pvl.md |
-| M6 | Hero figure, accuracy-vs-lead-time figure, README (≤ 1000 words), clean-clone test | 16 Dec | 🟡 figures + README done (30 Nov); clean-clone test pending |
+| M6 | Hero figure, accuracy-vs-lead-time figure, README (≤ 1000 words), clean-clone test | 16 Dec | ✅ done (30 Nov): fresh clone → 50 tests pass, quick mode 2 min (data caches warm; threat fit 8 s uncached) |
 | M7 | Buffer + submit | 18 Dec | ⏳ |
 
 Cut list if late (in order): HTML replay → simulated annealing → GNN → per-team zone tables.
