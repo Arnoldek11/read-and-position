@@ -33,7 +33,8 @@ from readpos.paths import cache_dir, matches_dir, pose_zip_path
 POSE_FPS = 25
 POSE_MATCHES = (1925299, 1996435)
 KEY_JOINTS = ("nose", "lEar", "rEar", "lEye", "rEye", "neck", "lShoulder", "rShoulder",
-              "midHip", "lHip", "rHip", "lAnkle", "rAnkle")
+              "midHip", "lHip", "rHip", "lAnkle", "rAnkle", "lHeel", "rHeel", "lBigToe",
+              "rBigToe")
 
 
 def match_dir(match_id: int, root: Path | None = None) -> Path:
@@ -304,7 +305,9 @@ def load_pose25(match_id: int, path: Path | None = None, workers: int | None = N
     """Whole-match 25 fps pose table (cached). JSON parsing runs in a bounded process pool."""
     cp = cache_dir(match_id) / "pose25.parquet"
     if use_cache and cp.exists():
-        return pd.read_parquet(cp)
+        df = pd.read_parquet(cp)
+        if all(f"{j}_x" in df for j in KEY_JOINTS):
+            return df  # otherwise the cache predates a joint we now need: rebuild
     path = Path(path or pose_zip_path(match_id))
     workers = workers if workers is not None else max(1, (os.cpu_count() or 2) - 1)
     if workers <= 1 or path.suffix != ".zip":

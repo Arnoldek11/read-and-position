@@ -56,3 +56,49 @@ def test_normalisation_makes_attack_go_plus_x():
     a = candidate_rows(_samples(), p, 105.0)
     b = candidate_rows(_samples(), flipped, 105.0)
     pd.testing.assert_frame_equal(a[FEATURES], b[FEATURES])
+
+
+def _pose_table(yaw_by_frame, sign=1):
+    from conftest import skeleton_row
+
+    rows = []
+    for f, y in yaw_by_frame.items():
+        yp = y if sign > 0 else y + np.pi  # pitch-frame yaw
+        r = skeleton_row(yp) | {"frame": f, "player_id": 1, "sync_ok": True}
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_pose_features_geometry_and_normalisation(sign):
+    from readpos.features import add_pose_features
+
+    rows = pd.DataFrame({"frame": [20, 20], "carrier_id": 1, "sign": sign, "is_shot": [0, 0],
+                         "angle": [0.5, 0.5 + np.pi / 2], "c_x": 0.0, "c_y": 0.0})
+    pose = _pose_table({15: 1.5, 20: 0.5}, sign)  # turned from 1.5 to 0.5 rad in 0.5 s
+    out = add_pose_features(rows, pose, 105.0)
+    assert out.head_off.tolist() == pytest.approx([0.0, np.pi / 2])
+    assert out.torso_off.tolist() == pytest.approx([0.0, np.pi / 2])
+    assert out.head_turn[0] == pytest.approx(-1.0)  # turned 1 rad toward candidate 0
+    assert out.head_angvel[0] == pytest.approx(2.0)
+    assert out.foot_off_min[0] == pytest.approx(0.0, abs=1e-9)
+    assert (out.pose_ok == 1).all()
+
+
+def test_pose_features_ignore_future_pose():
+    from readpos.features import add_pose_features
+
+    rows = pd.DataFrame({"frame": [20], "carrier_id": 1, "sign": 1, "is_shot": [0],
+                         "angle": [0.3], "c_x": 0.0, "c_y": 0.0})
+    a = add_pose_features(rows, _pose_table({15: 1.0, 20: 0.2}), 105.0)
+    b = add_pose_features(rows, _pose_table({15: 1.0, 20: 0.2, 21: 2.5, 25: -1.0}), 105.0)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_missing_pose_gives_nan_not_error():
+    from readpos.features import POSE_FEATURES, add_pose_features
+
+    rows = pd.DataFrame({"frame": [20], "carrier_id": 9, "sign": 1, "is_shot": [0],
+                         "angle": [0.3], "c_x": 0.0, "c_y": 0.0})
+    out = add_pose_features(rows, _pose_table({20: 0.2}), 105.0)
+    assert out.pose_ok[0] == 0 and out[POSE_FEATURES[1:]].isna().all(axis=1)[0]

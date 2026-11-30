@@ -230,3 +230,81 @@ def build_feature_table(match, cfg: SampleConfig = SampleConfig(),
         rows = add_gi_features(rows, match.events)
     rows.insert(0, "match_id", match.match_id)
     return rows
+
+
+# ---------------------------------------------------------------------------------------------
+# Pose features (pose matches only). All from the carrier's pose at t and t - lag (causal).
+
+POSE_FEATURES = [
+    "pose_ok", "head_off", "torso_off", "hip_off", "head_torso_diff",
+    "head_turn", "torso_turn", "hip_turn", "head_angvel", "torso_angvel",
+    "lean_toward", "lean_mag", "foot_off_min", "ankle_toward",
+]
+
+
+def carrier_orientation(pose: pd.DataFrame, max_err_cm: float = 15.0) -> pd.DataFrame:
+    """Per (frame, player_id): head/torso/hip/foot yaw and trunk-lean vector (pitch frame).
+
+    `pose` is the 10 fps aligned table (io.align_pose_to_tracking); rows with sync_ok False
+    are dropped. Foot yaw = heel -> big toe, per foot.
+    """
+    from readpos import pose as po
+
+    p = pose[pose.sync_ok].reset_index(drop=True)
+    f = po.facing(p, max_err_cm)
+    out = p[["frame", "player_id"]].copy()
+    out[["head_yaw", "torso_yaw", "hip_yaw"]] = f[["head_yaw", "torso_yaw", "hip_yaw"]].to_numpy()
+    for side in ("l", "r"):
+        hx, hy = p[f"{side}Heel_x"], p[f"{side}Heel_y"]
+        tx, ty = p[f"{side}BigToe_x"], p[f"{side}BigToe_y"]
+        ok = (p[f"{side}Heel_err"] <= max_err_cm) & (p[f"{side}BigToe_err"] <= max_err_cm)
+        out[f"{side}foot_yaw"] = np.where(ok, np.arctan2(ty - hy, tx - hx), np.nan)
+    ok = (p.neck_err <= max_err_cm) & (p.midHip_err <= max_err_cm)
+    out["lean_x"] = np.where(ok, p.neck_x - p.midHip_x, np.nan)
+    out["lean_y"] = np.where(ok, p.neck_y - p.midHip_y, np.nan)
+    ok = (p.lAnkle_err <= max_err_cm) & (p.rAnkle_err <= max_err_cm)
+    out["ankle_x"] = np.where(ok, (p.lAnkle_x + p.rAnkle_x) / 2 - p.midHip_x, np.nan)
+    out["ankle_y"] = np.where(ok, (p.lAnkle_y + p.rAnkle_y) / 2 - p.midHip_y, np.nan)
+    return out
+
+
+def add_pose_features(rows: pd.DataFrame, pose: pd.DataFrame, pitch_length: float,
+                      lag_s: float = 0.5) -> pd.DataFrame:
+    """Carrier pose features relative to each candidate. Needs rows from `candidate_rows`."""
+    from readpos.pose import wrap
+
+    ori = carrier_orientation(pose)
+    lag = int(round(lag_s * TRACKING_FPS))
+    yaw_cols = ["head_yaw", "torso_yaw", "hip_yaw", "lfoot_yaw", "rfoot_yaw"]
+    vec_cols = ["lean_x", "lean_y", "ankle_x", "ankle_y"]
+    now = rows[["frame", "carrier_id"]].merge(
+        ori, left_on=["frame", "carrier_id"], right_on=["frame", "player_id"], how="left")
+    past = rows[["frame", "carrier_id"]].assign(frame=rows.frame - lag).merge(
+        ori, left_on=["frame", "carrier_id"], right_on=["frame", "player_id"], how="left")
+    sign = rows.sign.to_numpy()
+    rot = np.where(sign < 0, np.pi, 0.0)  # 180 deg rotation into the attacking frame
+    Y = {c: wrap(now[c].to_numpy() + rot) for c in yaw_cols}
+    Yp = {c: wrap(past[c].to_numpy() + rot) for c in yaw_cols[:3]}
+    V = {c: now[c].to_numpy() * sign for c in vec_cols}
+
+    # bearing carrier -> candidate (normalised frame); shot -> goal centre
+    shot_b = np.arctan2(-rows.c_y.to_numpy(), pitch_length / 2 - rows.c_x.to_numpy())
+    b = np.where(rows.is_shot.to_numpy() == 1, shot_b, rows.angle.to_numpy())
+    ub = np.stack([np.cos(b), np.sin(b)], axis=1)
+
+    out = rows.copy()
+    out["pose_ok"] = (~np.isnan(Y["head_yaw"]) | ~np.isnan(Y["torso_yaw"])).astype(int)
+    for k in ("head", "torso", "hip"):
+        off = np.abs(wrap(b - Y[f"{k}_yaw"]))
+        out[f"{k}_off"] = off
+        out[f"{k}_turn"] = off - np.abs(wrap(b - Yp[f"{k}_yaw"]))  # < 0: turning toward it
+    out["head_torso_diff"] = np.abs(wrap(Y["head_yaw"] - Y["torso_yaw"]))
+    out["head_angvel"] = np.abs(wrap(Y["head_yaw"] - Yp["head_yaw"])) / lag_s
+    out["torso_angvel"] = np.abs(wrap(Y["torso_yaw"] - Yp["torso_yaw"])) / lag_s
+    lean = np.stack([V["lean_x"], V["lean_y"]], axis=1)
+    out["lean_toward"] = np.sum(lean * ub, axis=1)
+    out["lean_mag"] = np.hypot(lean[:, 0], lean[:, 1])
+    out["foot_off_min"] = np.fmin(np.abs(wrap(b - Y["lfoot_yaw"])),
+                                  np.abs(wrap(b - Y["rfoot_yaw"])))
+    out["ankle_toward"] = V["ankle_x"] * ub[:, 0] + V["ankle_y"] * ub[:, 1]
+    return out

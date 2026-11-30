@@ -118,7 +118,7 @@ def baselines(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def frame_metrics(pred: pd.DataFrame, col: str) -> pd.DataFrame:
+def frame_metrics(pred: pd.DataFrame, col: str, extra: tuple[str, ...] = ()) -> pd.DataFrame:
     """Per-frame log-loss, top-1 hit (ties count fractionally) and multiclass Brier."""
     k = frame_key(pred)
     p, y = pred[col].to_numpy(), pred.label.to_numpy()
@@ -129,8 +129,10 @@ def frame_metrics(pred: pd.DataFrame, col: str) -> pd.DataFrame:
     df["n_max"] = is_max
     agg = df.assign(py=p * y).groupby("key", sort=False).agg(
         py=("py", "sum"), hit=("hit", "sum"), n_max=("n_max", "sum"), brier=("sq", "sum"))
-    first = pred.assign(key=k).groupby("key", sort=False)[["match_id", "lead_s"]].first()
+    first = pred.assign(key=k).groupby("key", sort=False)[
+        ["match_id", "lead_s", *extra]].first()
     return pd.DataFrame({
+        **{c: first[c].to_numpy() for c in extra},
         "match_id": first.match_id.to_numpy(),
         "lead_s": first.lead_s.round(1).to_numpy(),
         "logloss": -np.log(np.clip(agg.py.to_numpy(), 1e-12, 1)),
@@ -139,15 +141,20 @@ def frame_metrics(pred: pd.DataFrame, col: str) -> pd.DataFrame:
     })
 
 
-def metrics_by_lead(pred: pd.DataFrame, cols: list[str], n_boot: int = 300,
-                    seed: int = 0) -> pd.DataFrame:
-    """Mean metrics per lead-time bin, with match-level bootstrap 90% intervals."""
-    rng = np.random.default_rng(seed)
+def metrics_by_lead(pred: pd.DataFrame, cols: list[str], n_boot: int = 300, seed: int = 0,
+                    cluster: str = "match_id") -> pd.DataFrame:
+    """Mean metrics per lead-time bin, with cluster-bootstrap 90% intervals.
+
+    `cluster` is the resampling unit: matches for the 20-match evaluation, possessions when
+    only two matches exist (pose). The same resample is used for every model (paired).
+    """
     rows = []
+    extra = () if cluster == "match_id" else (cluster,)
     for col in cols:
-        fm = frame_metrics(pred, col)
+        rng = np.random.default_rng(seed)  # paired across models
+        fm = frame_metrics(pred, col, extra)
         for lead, g in fm.groupby("lead_s"):
-            pm = g.groupby("match_id")[["logloss", "top1", "brier"]].agg(["sum", "count"])
+            pm = g.groupby(cluster)[["logloss", "top1", "brier"]].agg(["sum", "count"])
             idx = rng.integers(0, len(pm), (n_boot, len(pm)))
             r = {"model": col.removeprefix("p_"), "lead_s": lead, "n": len(g)}
             for met in ("logloss", "top1", "brier"):
@@ -166,3 +173,21 @@ def reliability(pred: pd.DataFrame, col: str, n_bins: int = 10) -> pd.DataFrame:
     b = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, len(edges) - 2)
     df = pd.DataFrame({"bin": b, "p": p, "y": y})
     return df.groupby("bin").agg(p_mean=("p", "mean"), y_rate=("y", "mean"), n=("y", "size"))
+
+
+def lead_time_gain(ref: pd.Series, new: pd.Series, min_lead: float = 0.2) -> pd.Series:
+    """How much earlier (s) `new` reaches the accuracy `ref` has at each lead time.
+
+    `ref` / `new`: top-1 indexed by lead_s (larger = earlier). For each lead L, find L' with
+    new(L') = ref(L) by linear interpolation on `new`; gain = L' - L (> 0: `new` is earlier).
+    Leads below `min_lead` are skipped (release-frame dip). NaN outside `new`'s range.
+    """
+    ref = ref[ref.index >= min_lead].sort_index()
+    new = new[new.index >= min_lead].sort_index()
+    x, y = new.index.to_numpy(float), new.to_numpy(float)
+    order = np.argsort(y)  # interpolate lead as a function of accuracy
+    ys, xs = y[order], x[order]
+    out = {}
+    for L, acc in ref.items():
+        out[L] = (np.interp(acc, ys, xs) - L) if ys[0] <= acc <= ys[-1] else np.nan
+    return pd.Series(out, name="gain_s")

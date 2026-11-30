@@ -39,3 +39,19 @@ not fitted. Sensitivity grid: horizon {0.5, 1.0, 1.5} s, focus cone {45, 60, 90}
   The carrier keeping the ball is valued in Layer 2 instead.
 - **Sampling:** every 2nd frame over the last 2.0 s before release (frame_end).
   Median possession is 1.2 s, so long lead times have fewer frames; counts are reported per bin.
+
+## D-006 (30 Nov 2026): pose evaluation by stacking, not a from-scratch 2-match model
+*Refines the spec's "train 1925299 → test 1996435 and vice versa".* Training a model from scratch
+on one match (~5k frames) would weaken the tracking part too and confuse "pose helps" with
+"less data hurts". Instead:
+1. **Base:** tracking-only LightGBM trained on the 18 non-pose matches (out of sample for both).
+2. **Stage 2** on pose match A with the base logit as offset (`init_score`), tested on B, and
+   vice versa. Three variants with identical capacity (150 trees, 7 leaves): `recal` (is_shot
+   only), `trk_refit` (tracking features), `pose` (tracking + pose features).
+3. **Pose effect = `pose` − `trk_refit`.** Lead-time gain: for each lead L, how much earlier the
+   pose model reaches `trk_refit`'s accuracy at L (interpolated, leads ≥ 0.2 s).
+Intervals: paired bootstrap over possessions (two matches only). Results are reported on all
+frames and on frames where the carrier has pose at t.
+Pose features (carrier only, frames t and t − 0.5 s): off-axis angle of head / torso / hip to each
+candidate, turning toward it, head–torso difference, angular speed, trunk lean toward it, min
+foot (heel→toe) angle, ankle offset toward it.

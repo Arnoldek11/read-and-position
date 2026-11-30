@@ -24,6 +24,8 @@ def skeleton_row(yaw: float, cx: float = 0.0, cy: float = 0.0, err: float = 5.0,
         "neck": c, "lShoulder": c + 0.20 * tleft, "rShoulder": c - 0.20 * tleft,
         "midHip": c, "lHip": c + 0.10 * tleft, "rHip": c - 0.10 * tleft,
         "lAnkle": c + 0.10 * tleft, "rAnkle": c - 0.10 * tleft,
+        "lHeel": c + 0.10 * tleft - 0.05 * tf, "rHeel": c - 0.10 * tleft - 0.05 * tf,
+        "lBigToe": c + 0.10 * tleft + 0.15 * tf, "rBigToe": c - 0.10 * tleft + 0.15 * tf,
     }
     row = {}
     for j in KEY_JOINTS:
