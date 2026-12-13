@@ -8,10 +8,10 @@ data only (A-League 2024/25, 20 matches).
 
 ![Two ways a defender loses value](reports/final/fig1_hero.png)
 
-*Figure 1. Two defenders (green), 0.6 s before a pass. Lines: next-action probabilities
-(pose model). Dashed ring: the ghost, the best spot reachable in 1 s. Cone: field of view 1 s
-earlier, from head yaw. A could have cut 12.2 mxG, but the ball was behind them: the loss is
-**unseen**. B had the ball in view and stood 4.6 m from a spot worth 14.2 mxG: **misplaced**.*
+*Figure 1. Two defenders (green), 0.6 s before a pass. %: probability each pass is the next
+action (pose model). Dashed ring: the ghost, best spot reachable in 1 s. Cone: field of view
+1 s earlier. A could have cut 12.2 mxG (1 mxG = 0.001 expected goals), but the ball was behind
+them: **unseen**. B saw the ball, stood 4.6 m from a spot worth 14.2 mxG: **misplaced**.*
 
 ## The metric
 
@@ -21,7 +21,7 @@ from where they were 1 s earlier. Three layers:
 
 1. **Predict.** For each frame of an open-play possession, a probability over the next action:
    pass to each teammate, or shot. LightGBM on per-candidate tracking features (lanes,
-   pressure, offside line...) with a per-frame softmax. Validated
+   pressure, offside line) with a per-frame softmax. Validated
    leave-one-match-out over 20 matches. On the two matches with **body pose**, a stacked second
    stage adds carrier head, torso, hip, lean and foot orientation.
 2. **Evaluate.** Expected threat conceded, ETC = Σ P(action) × P(success | defenders) ×
