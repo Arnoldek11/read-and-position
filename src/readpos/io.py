@@ -32,6 +32,10 @@ from readpos.paths import cache_dir, matches_dir, pose_zip_path
 
 POSE_FPS = 25
 POSE_MATCHES = (1925299, 1996435)
+# SkillCorner role -> defensive line (anything not listed is midfield)
+ROLE_LINE = {"CB": "centre-back", "LCB": "centre-back", "RCB": "centre-back",
+             "LB": "full-back", "RB": "full-back", "LWB": "full-back", "RWB": "full-back",
+             "LW": "forward", "RW": "forward", "CF": "forward", "LF": "forward", "RF": "forward"}
 KEY_JOINTS = ("nose", "lEar", "rEar", "lEye", "rEye", "neck", "lShoulder", "rShoulder",
               "midHip", "lHip", "rHip", "lAnkle", "rAnkle", "lHeel", "rHeel", "lBigToe",
               "rBigToe")

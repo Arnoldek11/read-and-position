@@ -1,137 +1,215 @@
-"""Figures in the visual language of the SkillCorner open-data material.
+"""Figures in a clean analyst-report style.
 
-Dark green-black background, white pitch lines, neon green players, bold white titles. Colour
-roles (validated for colour-vision deficiency on the dark surface; every series is also labelled
-directly, so identity never relies on colour alone):
-  GREEN  attackers / the pose model (the new information)
-  BLUE   defenders / the tracking-only model (the reference)
-  CORAL  the defender being evaluated, their ghost and field of view
-  TEXT   off-white text; MUTED secondary text; GRID recessive grid lines
-No logos or trademarks are used; data credit is given in each figure's subtitle.
+White canvas, a thin green accent bar beside a two-weight headline (heavy italic + regular),
+grey "pill" tags for the context, grey context marks with the focus in bright green, dashed
+sample-average lines, axis titles with the unit in grey, footnote bottom-left and the project
+wordmark bottom-right. Typeface: Barlow (SIL OFL, bundled in assets/fonts). Data credit in every
+footnote; no third-party logos. Every figure is 16:9 so it can go straight into slides/video.
+
+Colour roles: GREEN = the focus (pose model, highlighted players, evaluated defender, ghost);
+DARK = the reference series (tracking only) and attackers on the pitch; DOT = context.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-BG = "#011b04"
-GREEN, BLUE, CORAL = "#32fe6b", "#7acbff", "#ff8a80"
-TEXT, MUTED, GRID = "#ecebe4", "#8f8f89", "#1d3a21"
-LINE = "#ffffff"
-CREDIT = "Read & Position · SkillCorner open data, A-League 2024/25"
-LINE_COLOURS = {"centre-back": GREEN, "full-back": BLUE, "midfield": CORAL, "forward": TEXT}
+BG, INK, INK2, MUTED = "#ffffff", "#111111", "#5c5c5c", "#9b9b9b"
+GRID, DOT, PILL = "#e6e6e6", "#d5d5d5", "#efefef"
+GREEN, GREEN_SOFT, DARK = "#00c800", "#8fe08f", "#2e2e2e"
+PITCH_LINE = "#cfcfcf"
+WORDMARK = "READ & POSITION"
+DATA_NOTE = "Data: SkillCorner open data (A-League 2024/25)."
+FONT_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
+W, H = 12.8, 7.2  # 16:9
+
+
+def _fonts() -> str:
+    from matplotlib import font_manager
+
+    ok = False
+    for f in sorted(FONT_DIR.glob("*.ttf")):
+        font_manager.fontManager.addfont(str(f))
+        ok = True
+    return "Barlow" if ok else "DejaVu Sans"
 
 
 def rc() -> dict:
-    return {"font.family": ["Arial", "DejaVu Sans"], "text.color": TEXT,
-            "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED,
-            "axes.edgecolor": GRID, "figure.facecolor": BG, "axes.facecolor": BG,
-            "savefig.facecolor": BG}
+    fam = _fonts()
+    return {"font.family": fam, "text.color": INK, "axes.labelcolor": INK,
+            "xtick.color": MUTED, "ytick.color": MUTED, "axes.edgecolor": INK,
+            "figure.facecolor": BG, "axes.facecolor": BG, "savefig.facecolor": BG,
+            "font.size": 11}
 
 
-def _header(fig, title: str, subtitle: str = CREDIT, y: float = 0.975):
-    fig.text(0.5, y, title, ha="center", va="top", fontsize=17, fontweight="bold", color=TEXT)
-    fig.text(0.5, y - 0.055, subtitle, ha="center", va="top", fontsize=10.5, color=MUTED)
+def _new(figsize=(W, H)):
+    import matplotlib.pyplot as plt
+
+    return plt.figure(figsize=figsize, dpi=150)
 
 
-def _axes(ax):
-    for s in ("top", "right"):
+def _extent(fig, t):
+    r = fig.canvas.get_renderer()
+    return t.get_window_extent(r).transformed(fig.transFigure.inverted())
+
+
+def header(fig, bold: str, regular: str = "", tags: tuple[str, ...] = (), top: float = 0.955):
+    """Accent bar + two-weight headline + pill tags. Returns the y below the header."""
+    from matplotlib.patches import Rectangle
+
+    x0 = 0.045
+    t1 = fig.text(x0, top, bold, fontsize=30, fontweight=800, fontstyle="italic", color=INK,
+                  va="top", ha="left")
+    e1 = _extent(fig, t1)
+    if regular:
+        fig.text(e1.x1 + 0.008, top, regular, fontsize=30, fontweight=400, color=INK, va="top",
+                 ha="left")
+    y_tags = e1.y0 - 0.035
+    x = x0
+    for tag in tags:
+        t = fig.text(x + 0.006, y_tags, tag.upper(), fontsize=11.5, color=INK2, va="top",
+                     ha="left", bbox=dict(boxstyle="round,pad=0.55,rounding_size=0.9",
+                                         facecolor=PILL, edgecolor="none"))
+        x = _extent(fig, t).x1 + 0.02
+    bottom = (y_tags - 0.06) if tags else e1.y0 - 0.02
+    fig.add_artist(Rectangle((x0 - 0.018, bottom + 0.01), 0.0028, top - bottom - 0.01,
+                             transform=fig.transFigure, color=GREEN_SOFT, linewidth=0))
+    return bottom
+
+
+def footer(fig, note: str = ""):
+    if note:
+        fig.text(0.045, 0.046, note, fontsize=9.5, color=INK2, ha="left", va="bottom")
+    fig.text(0.045, 0.02, DATA_NOTE, fontsize=9.5, color=INK2, ha="left", va="bottom")
+    fig.text(0.965, 0.026, WORDMARK, fontsize=15, fontweight=800, fontstyle="italic",
+             color=INK, ha="right", va="bottom")
+
+
+def axis_title(ax, which: str, main: str, unit: str = ""):
+    """Axis title with the unit in grey (two text objects)."""
+    fig = ax.figure
+    if which == "x":
+        lab = ax.set_xlabel(main + ("  " if unit else ""), fontsize=13.5, color=INK, labelpad=10)
+    else:
+        lab = ax.set_ylabel(main + ("  " if unit else ""), fontsize=13.5, color=INK,
+                            labelpad=10)
+    if unit:
+        fig.canvas.draw()
+        e = _extent(fig, lab)
+        if which == "x":
+            fig.text(e.x1, (e.y0 + e.y1) / 2, unit, fontsize=13.5, color=MUTED, va="center",
+                     ha="left")
+        else:
+            fig.text((e.x0 + e.x1) / 2, e.y1, unit, fontsize=13.5, color=MUTED, va="bottom",
+                     ha="center", rotation=90)
+
+
+def _axes(ax, grid: str = "both"):
+    for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
-        ax.spines[s].set_color(GRID)
-    ax.tick_params(labelsize=9.5, length=0)  # label colours: rc (muted) or set by caller
-    ax.grid(color=GRID, linewidth=0.8)
+    ax.spines["bottom"].set_color(INK)
+    ax.spines["bottom"].set_linewidth(1.1)
+    ax.tick_params(labelsize=11, length=0, pad=6)
+    if grid in ("both", "y"):
+        ax.grid(axis="y", color=GRID, linewidth=0.9)
+    if grid in ("both", "x"):
+        ax.grid(axis="x", color=GRID, linewidth=0.9)
     ax.set_axisbelow(True)
 
 
-# --------------------------------------------------------------------------- pitch figures
+def _avg_line(ax, value: float, axis: str, label: str = "Sample Avg"):
+    if axis == "x":
+        ax.axvline(value, color=DARK, linewidth=1.1, linestyle=(0, (3, 3)), zorder=1)
+        ax.annotate(label, (value, 1.0), xycoords=("data", "axes fraction"), xytext=(0, 4),
+                    textcoords="offset points", ha="center", va="bottom", fontsize=10,
+                    fontweight=700, color=INK)
+    else:
+        ax.axhline(value, color=DARK, linewidth=1.1, linestyle=(0, (3, 3)), zorder=1)
+        ax.annotate(label, (0.0, value), xycoords=("axes fraction", "data"), xytext=(4, 4),
+                    textcoords="offset points", ha="left", va="bottom", fontsize=10,
+                    fontweight=700, color=INK)
 
-def _pitch(ax, length: float, width: float):
-    from mplsoccer import Pitch
 
-    p = Pitch(pitch_type="skillcorner", pitch_length=length, pitch_width=width,
-              pitch_color=BG, line_color=LINE, linewidth=1.1, line_alpha=0.6, goal_type="box")
+def _save(fig, path):
+    import matplotlib.pyplot as plt
+
+    fig.savefig(path, facecolor=BG)
+    plt.close(fig)
+
+
+# --------------------------------------------------------------------------- pitch frames
+
+def _pitch(ax, length: float, width: float, vertical: bool = False, half: bool = False):
+    from mplsoccer import Pitch, VerticalPitch
+
+    cls = VerticalPitch if vertical else Pitch
+    p = cls(pitch_type="skillcorner", pitch_length=length, pitch_width=width, pitch_color=BG,
+            line_color=PITCH_LINE, linewidth=1.2, goal_type="box", half=half)
     p.draw(ax=ax)
     return p
 
 
-def _player(ax, x, y, colour, num, size=330, z=5, edge=LINE):
-    ax.scatter([x], [y], s=size, color=colour, edgecolor=edge, linewidth=1.4, zorder=z)
+def _player(ax, x, y, face, num, txt, size=300, z=5, edge=BG):
+    ax.scatter([x], [y], s=size, color=face, edgecolor=edge, linewidth=1.6, zorder=z)
     if num is not None and np.isfinite(num):
-        ax.text(x, y, f"{int(num)}", ha="center", va="center", fontsize=8.5, fontweight="bold",
-                color=BG, zorder=z + 1)
+        ax.text(x, y, f"{int(num)}", ha="center", va="center", fontsize=8.5, fontweight=700,
+                color=txt, zorder=z + 1, clip_on=True)
 
 
 def draw_frame(ax, snap: pd.DataFrame, cands: pd.DataFrame, carrier_xy, highlights: list[dict],
                length: float = 105.0, width: float = 68.0, carrier_yaw: float | None = None,
-               fov_deg: float = 100.0, window: tuple | None = None, min_p: float = 0.03):
-    """One frame, attacking frame (attack +x).
-
-    snap: x, y, is_att, player_id, number at t; cands: x, y, p, is_shot (Layer 1);
-    highlights: dicts with actual_x/y, ghost_x/y, yaw (t - h, attacking frame), label,
-    label_xy (offset in points).
-    """
+               fov_deg: float = 100.0, window: tuple | None = None, min_p: float = 0.03,
+               ball0=None):
+    """One frame in the attacking frame (attack +x). Attackers dark, defenders grey, the
+    evaluated defender and their ghost green; pass lines dark with width ~ probability."""
     from matplotlib.patches import Wedge
 
     _pitch(ax, length, width)
     cx, cy = carrier_xy
     for r in cands[(cands.is_shot == 0) & (cands.p >= min_p)].itertuples():
-        ax.plot([cx, r.x], [cy, r.y], color=GREEN, alpha=0.28 + 0.6 * r.p,
+        ax.plot([cx, r.x], [cy, r.y], color=DARK, alpha=0.18 + 0.55 * r.p,
                 linewidth=1 + 9 * r.p, solid_capstyle="round", zorder=2)
         ax.annotate(f"{r.p:.0%}", (r.x, r.y), xytext=(0, 13), textcoords="offset points",
-                    ha="center", fontsize=9.5, fontweight="bold", color=GREEN, zorder=8)
+                    ha="center", fontsize=10.5, fontweight=700, color=INK, zorder=8)
     hl = {(round(h["actual_x"], 2), round(h["actual_y"], 2)) for h in highlights}
     for r in snap.itertuples():
         if (round(r.x, 2), round(r.y, 2)) in hl:
             continue
-        _player(ax, r.x, r.y, GREEN if r.is_att else BLUE, getattr(r, "number", None))
-    ax.scatter([cx], [cy], s=620, facecolor="none", edgecolor=LINE, linewidth=1.6, zorder=6)
+        if r.is_att:
+            _player(ax, r.x, r.y, DARK, getattr(r, "number", None), BG)
+        else:
+            _player(ax, r.x, r.y, DOT, getattr(r, "number", None), INK, edge=MUTED)
+    ax.scatter([cx], [cy], s=640, facecolor="none", edgecolor=INK, linewidth=1.5, zorder=6)
     if carrier_yaw is not None and np.isfinite(carrier_yaw):
         ax.annotate("", (cx + 4.5 * np.cos(carrier_yaw), cy + 4.5 * np.sin(carrier_yaw)),
-                    (cx, cy), arrowprops=dict(arrowstyle="-|>", color=LINE, lw=1.6,
-                                              shrinkA=9), zorder=7)
+                    (cx, cy), arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.6, shrinkA=9),
+                    zorder=7)
+    if ball0 is not None:
+        bx, by = ball0
+        ax.scatter([bx], [by], s=40, color=INK, zorder=9)
+        ax.annotate("ball 1 s earlier", (bx, by), xytext=(7, -11), textcoords="offset points",
+                    fontsize=9.5, color=INK2, zorder=9)
     for h in highlights:
         ax_, ay_, gx, gy = h["actual_x"], h["actual_y"], h["ghost_x"], h["ghost_y"]
         if h.get("yaw") is not None and np.isfinite(h["yaw"]):
             th = np.degrees(h["yaw"])
-            ax.add_patch(Wedge((ax_, ay_), 8, th - fov_deg, th + fov_deg, facecolor=CORAL,
-                               alpha=0.13, edgecolor="none", zorder=1))
+            ax.add_patch(Wedge((ax_, ay_), 8, th - fov_deg, th + fov_deg, facecolor=GREEN,
+                               alpha=0.10, edgecolor="none", zorder=1))
             ax.add_patch(Wedge((ax_, ay_), 8, th - fov_deg, th + fov_deg, facecolor="none",
-                               edgecolor=CORAL, alpha=0.55, linewidth=0.9, linestyle=(0, (3, 3)),
-                               zorder=1))
-        ax.scatter([gx], [gy], s=330, facecolor="none", edgecolor=CORAL, linewidth=1.8,
+                               edgecolor=GREEN, alpha=0.6, linewidth=0.9,
+                               linestyle=(0, (3, 3)), zorder=1))
+        ax.scatter([gx], [gy], s=320, facecolor=BG, edgecolor=GREEN, linewidth=2,
                    linestyle=(0, (2, 1.5)), zorder=6)
-        ax.annotate("", (gx, gy), (ax_, ay_), arrowprops=dict(arrowstyle="-|>", color=CORAL,
-                                                             lw=1.6, shrinkA=10, shrinkB=9),
+        ax.annotate("", (gx, gy), (ax_, ay_), arrowprops=dict(arrowstyle="-|>", color=GREEN,
+                                                             lw=2, shrinkA=10, shrinkB=9),
                     zorder=7)
-        _player(ax, ax_, ay_, CORAL, h.get("number"), z=7)
-        if not h.get("label"):
-            continue
-        ax.annotate(h["label"], (ax_, ay_), xytext=h.get("label_xy", (-14, 18)),
-                    textcoords="offset points", ha=h.get("ha", "right"), va="center",
-                    fontsize=9.5, color=TEXT, linespacing=1.35, zorder=9,
-                    bbox=dict(boxstyle="round,pad=0.45", facecolor=BG, edgecolor=CORAL,
-                              linewidth=1, alpha=0.92),
-                    arrowprops=dict(arrowstyle="-", color=CORAL, lw=0.8, shrinkB=10))
+        _player(ax, ax_, ay_, GREEN, h.get("number"), BG, z=7)
     if window:
         ax.set_xlim(*window[:2])
         ax.set_ylim(*window[2:])
-
-
-def _legend_pitch(fig, y=0.035):
-    from matplotlib.lines import Line2D
-
-    h = [Line2D([], [], marker="o", ls="", color=GREEN, mec=LINE, ms=10, label="attackers"),
-         Line2D([], [], marker="o", ls="", color=BLUE, mec=LINE, ms=10, label="defenders"),
-         Line2D([], [], marker="o", ls="", color=CORAL, mec=LINE, ms=10,
-                label="defender evaluated"),
-         Line2D([], [], marker="o", ls="", mfc="none", mec=CORAL, ms=10, mew=1.6,
-                label="ghost: best reachable spot"),
-         Line2D([], [], color=GREEN, lw=4, alpha=0.7, label="next-action probability"),
-         Line2D([], [], color=CORAL, lw=6, alpha=0.3, label="field of view 1 s earlier")]
-    fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, y), ncol=6, frameon=False,
-               fontsize=9.5, labelcolor=TEXT, handletextpad=0.5, columnspacing=1.4)
 
 
 def fit_window(xs, ys, length: float, width: float, aspect: float = 1.1, pad: float = 7.0,
@@ -151,76 +229,79 @@ def fit_window(xs, ys, length: float, width: float, aspect: float = 1.1, pad: fl
     return (cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2)
 
 
-def plot_hero(path, title: str, subtitle: str, panels: list[dict]):
-    """Side-by-side frames; each panel dict: frame (draw_frame kwargs), title, caption, ball0."""
+def _legend_pitch(fig, y=0.075):
+    from matplotlib.lines import Line2D
+
+    h = [Line2D([], [], marker="o", ls="", color=DARK, mec=BG, ms=10, label="attackers"),
+         Line2D([], [], marker="o", ls="", color=DOT, mec=MUTED, ms=10, label="defenders"),
+         Line2D([], [], marker="o", ls="", color=GREEN, mec=BG, ms=10,
+                label="defender evaluated"),
+         Line2D([], [], marker="o", ls="", mfc=BG, mec=GREEN, ms=10, mew=1.8,
+                label="ghost: best spot reachable in 1 s"),
+         Line2D([], [], color=DARK, lw=4, alpha=0.5, label="where the ball goes next"),
+         Line2D([], [], color=GREEN, lw=7, alpha=0.2, label="field of view 1 s earlier")]
+    fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, y), ncol=6, frameon=False,
+               fontsize=11, labelcolor=INK, handletextpad=0.5, columnspacing=1.5)
+
+
+def plot_hero(path, bold: str, regular: str, tags, panels: list[dict], note: str = ""):
+    """Side-by-side frames; panel dict: frame (draw_frame kwargs), title, caption."""
     import matplotlib.pyplot as plt
 
     with plt.rc_context(rc()):
+        fig = _new((W, H + 0.6))
+        top = header(fig, bold, regular, tags)
         n = len(panels)
-        fig = plt.figure(figsize=(8.2 * n, 9.2), dpi=150)
-        gap, left, w = 0.02, 0.015, (0.97 - 0.02 * (n - 1)) / n
+        gap, left = 0.03, 0.045
+        w = (0.91 - gap * (n - 1)) / n
         for i, pnl in enumerate(panels):
-            ax = fig.add_axes([left + i * (w + gap), 0.1, w, 0.68])
+            ax = fig.add_axes([left + i * (w + gap), 0.13, w, top - 0.29])
             draw_frame(ax, **pnl["frame"])
-            if pnl.get("ball0") is not None:
-                bx, by = pnl["ball0"]
-                ax.scatter([bx], [by], s=46, color=LINE, edgecolor=BG, linewidth=1, zorder=9)
-                ax.annotate("ball 1 s earlier", (bx, by), xytext=(8, -12),
-                            textcoords="offset points", fontsize=8.5, color=MUTED, zorder=9)
-            ax.text(0, 1.105, pnl["title"], transform=ax.transAxes, fontsize=15,
-                    fontweight="bold", color=CORAL, va="bottom")
-            ax.text(0, 1.015, pnl["caption"], transform=ax.transAxes, fontsize=10.5,
-                    color=TEXT, va="bottom", linespacing=1.4)
-        _header(fig, title, subtitle)
-        _legend_pitch(fig, y=0.02)
-        fig.savefig(path)
-        plt.close(fig)
+            ax.text(0, 1.15, pnl["title"], transform=ax.transAxes, fontsize=17, fontweight=800,
+                    fontstyle="italic", color=INK, va="bottom")
+            ax.text(0, 1.015, pnl["caption"], transform=ax.transAxes, fontsize=11.5,
+                    color=INK2, va="bottom", linespacing=1.35)
+        _legend_pitch(fig)
+        footer(fig, note)
+        _save(fig, path)
 
 
 # --------------------------------------------------------------------------- charts
 
 def lead_curve(ax, metrics: pd.DataFrame, series: dict[str, tuple[str, str]],
                min_lead: float = 0.0):
-    """Top-1 accuracy vs seconds before release, 90% bands, labels at the line ends."""
     for model, (label, colour) in series.items():
         g = metrics[(metrics.model == model) & (metrics.lead_s >= min_lead)].sort_values("lead_s")
         x = -g.lead_s.to_numpy()
-        ax.fill_between(x, g.top1_lo, g.top1_hi, color=colour, alpha=0.16, linewidth=0)
-        ax.plot(x, g.top1, color=colour, linewidth=2.4)
-        ax.scatter(x, g.top1, s=34, color=colour, edgecolor=BG, linewidth=1.5, zorder=4)
-        ax.annotate(label, (x[0], g.top1.iloc[0]), xytext=(10, 0), textcoords="offset points",
-                    va="center", fontsize=10.5, fontweight="bold", color=colour)
+        ax.fill_between(x, g.top1_lo * 100, g.top1_hi * 100, color=colour, alpha=0.14,
+                        linewidth=0)
+        ax.plot(x, g.top1 * 100, color=colour, linewidth=2.6)
+        ax.scatter(x, g.top1 * 100, s=46, color=colour, edgecolor=BG, linewidth=1.5, zorder=4)
+        ax.annotate(label, (x[0], g.top1.iloc[0] * 100), xytext=(10, 0),
+                    textcoords="offset points", va="center", fontsize=12.5, fontweight=700,
+                    color=INK)
     _axes(ax)
-    ax.grid(axis="x", visible=False)
-    ax.axvspan(-0.8, -0.3, color=LINE, alpha=0.04, linewidth=0)
-    ax.text(-0.55, 0.305, "defender can\nstill react", ha="center", va="bottom", fontsize=8.5,
-            color=MUTED)
-    ax.set_xlabel("seconds before the pass or shot is released", fontsize=10)
-    ax.set_ylabel("next action predicted correctly (top-1)", fontsize=10)
-    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
-    ax.set_xlim(-2.1, 0.75)
+    ax.axvspan(-0.8, -0.3, color=GREEN, alpha=0.06, linewidth=0)
+    ax.text(-0.55, 29.5, "defender can\nstill react", ha="center", va="bottom", fontsize=10,
+            color=INK2)
+    ax.set_xlim(-2.1, 0.85)
     ax.set_xticks([-2, -1.5, -1, -0.5, 0])
-    ax.set_ylim(0.28, 0.68)
+    ax.set_ylim(28, 68)
 
 
 def team_share(ax, teams: pd.DataFrame, league: float | None = None):
-    """Recoverable share of threat conceded per team, 90% CI, sorted."""
     t = teams.sort_values("recoverable_share")
     y = np.arange(len(t))
-    ax.hlines(y, t.share_lo * 100, t.share_hi * 100, color=BLUE, alpha=0.55, linewidth=2.2)
-    ax.scatter(t.recoverable_share * 100, y, s=70, color=BLUE, edgecolor=BG, linewidth=1.5,
-               zorder=3)
-    labels = [f"{n}  ({m})" for n, m in zip(t.team, t.matches, strict=True)]
-    ax.set_yticks(y, labels, fontsize=9.5)
-    ax.tick_params(axis="y", labelcolor=TEXT)
+    ax.hlines(y, t.share_lo * 100, t.share_hi * 100, color=DOT, linewidth=3)
+    top = (t.recoverable_share.rank(ascending=False) <= 3).to_numpy()
+    ax.scatter(t.recoverable_share * 100, y, s=110, color=np.where(top, GREEN, "#bdbdbd"),
+               edgecolor=BG, linewidth=1.6, zorder=3)
+    ax.set_yticks(y, [f"{n}  ({m})" for n, m in zip(t.team, t.matches, strict=True)])
+    ax.tick_params(axis="y", labelcolor=INK, labelsize=11)
     if league is not None:
-        ax.axvline(league * 100, color=GREEN, linewidth=1.2, linestyle=(0, (4, 3)))
-        ax.text(league * 100, len(t) - 0.35, f" league {league:.1%}", color=GREEN,
-                fontsize=9.5, va="bottom")
-    _axes(ax)
-    ax.grid(axis="y", visible=False)
-    ax.set_xlabel("threat one better-placed defender would have removed (%)", fontsize=10)
-    ax.set_ylim(-0.7, len(t) - 0.1)
+        _avg_line(ax, league * 100, "x", f"League {league:.1%}")
+    _axes(ax, grid="x")
+    ax.set_ylim(-0.7, len(t) - 0.3)
 
 
 def plot_results(metrics: pd.DataFrame, teams: pd.DataFrame | None, path,
@@ -228,118 +309,227 @@ def plot_results(metrics: pd.DataFrame, teams: pd.DataFrame | None, path,
     import matplotlib.pyplot as plt
 
     with plt.rc_context(rc()):
+        fig = _new()
+        top = header(fig, "Reading", "the Pass, Paying for Position",
+                     ("A-League 2024/25", "A: 2 pose matches, held out",
+                      "B: 20 matches, (n) = matches"))
         if teams is None:
-            fig, ax1 = plt.subplots(figsize=(8, 5.6), dpi=150)
-            fig.subplots_adjust(top=0.80, bottom=0.12, left=0.11, right=0.86)
+            ax1 = fig.add_axes([0.08, 0.16, 0.78, top - 0.25])
         else:
-            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), dpi=150,
-                                           gridspec_kw={"width_ratios": [1.15, 1]})
-            fig.subplots_adjust(top=0.80, bottom=0.12, left=0.06, right=0.98, wspace=0.42)
-        lead_curve(ax1, metrics, {"pose": ("tracking + body pose", GREEN),
-                                  "base": ("tracking only", BLUE)})
-        ax1.set_title("A · Body pose reads the pass earlier", loc="left", fontsize=12.5,
-                      fontweight="bold", color=TEXT, pad=12)
+            ax1 = fig.add_axes([0.075, 0.16, 0.37, top - 0.25])
+            ax2 = fig.add_axes([0.63, 0.16, 0.33, top - 0.25])
+        lead_curve(ax1, metrics, {"pose": ("Tracking + body pose", GREEN),
+                                  "base": ("Tracking only", DARK)})
+        ax1.text(0, 1.04, "A · Body pose reads the pass earlier", transform=ax1.transAxes,
+                 fontsize=15, fontweight=800, fontstyle="italic", va="bottom")
+        axis_title(ax1, "x", "Time Before Release", "seconds")
+        axis_title(ax1, "y", "Next Action Predicted", "top-1 %")
         if teams is not None:
             team_share(ax2, teams, league)
-            ax2.set_title("B · Threat lost to positioning, by team", loc="left",
-                          fontsize=12.5, fontweight="bold", color=TEXT, pad=12)
-        _header(fig, "Seeing the next action coming, and what positioning costs",
-                CREDIT + "  ·  A: 2 pose matches, held out  ·  B: 20 matches, (n) = matches "
-                "per team, 90% CI")
-        fig.savefig(path)
-        plt.close(fig)
+            ax2.text(-0.45, 1.04, "B · Threat lost to positioning", transform=ax2.transAxes,
+                     fontsize=15, fontweight=800, fontstyle="italic", va="bottom")
+            axis_title(ax2, "x", "Recoverable Threat", "% of threat faced")
+        footer(fig, "Bands and bars: 90% bootstrap intervals.")
+        _save(fig, path)
+
+
+def plot_defender_scatter(path, d: pd.DataFrame, bold: str, regular: str, tags, note: str,
+                          n_label: int = 8):
+    """d: name, sub, x (expected PVL P90), y (value saved vs expected P90); top-y in green."""
+    import matplotlib.pyplot as plt
+
+    with plt.rc_context(rc()):
+        fig = _new()
+        top = header(fig, bold, regular, tags)
+        ax = fig.add_axes([0.085, 0.17, 0.875, top - 0.23])
+        hi = d.nlargest(n_label, "y").index
+        rest = d.drop(hi)
+        ax.scatter(rest.x, rest.y, s=150, color=DOT, edgecolor=BG, linewidth=1.2, alpha=0.9,
+                   zorder=2)
+        ax.scatter(d.loc[hi, "x"], d.loc[hi, "y"], s=230, color=GREEN, edgecolor=BG,
+                   linewidth=1.4, zorder=4)
+        _avg_line(ax, d.x.mean(), "x")
+        _avg_line(ax, d.y.mean(), "y")
+        _axes(ax)
+        pad_x = (d.x.max() - d.x.min()) * 0.08
+        pad_y = (d.y.max() - d.y.min()) * 0.14
+        ax.set_xlim(d.x.min() - pad_x, d.x.max() + pad_x)
+        ax.set_ylim(d.y.min() - pad_y, d.y.max() + pad_y * 1.6)
+        _place_labels(ax, d.loc[hi].sort_values("y", ascending=False))
+        axis_title(ax, "x", "Situations Faced: Expected PVL", "P90 mxG")
+        axis_title(ax, "y", "Value Saved vs Expected", "P90 mxG")
+        footer(fig, note)
+        _save(fig, path)
+
+
+def _place_labels(ax, pts: pd.DataFrame):
+    """Name (bold) over a grey sub-label next to each point. Tries slots around the point and
+    keeps the one overlapping least with labels already placed (zero if any slot is free)."""
+    fig = ax.figure
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    from matplotlib.transforms import Bbox
+
+    taken = []
+    dots = [Bbox.from_extents(x - 9, y - 9, x + 9, y + 9)  # other dots are obstacles
+            for x, y in ax.transData.transform(pts[["x", "y"]].to_numpy(float))]
+    slots = [((0, 22), (0, 10), "center"), ((0, -18), (0, -30), "center"),
+             ((12, 6), (12, -6), "left"), ((-12, 6), (-12, -6), "right"),
+             ((0, 44), (0, 32), "center"), ((0, -40), (0, -52), "center"),
+             ((26, 22), (26, 10), "left"), ((-26, 22), (-26, 10), "right"),
+             ((26, -18), (26, -30), "left"), ((-26, -18), (-26, -30), "right")]
+
+    def overlap(a, b):
+        w = min(a.x1, b.x1) - max(a.x0, b.x0)
+        h = min(a.y1, b.y1) - max(a.y0, b.y0)
+        return max(w, 0) * max(h, 0)
+
+    for k_pt, r in enumerate(pts.itertuples()):
+        obst = taken + [b for j, b in enumerate(dots) if j != k_pt]
+        best = None
+        for o1, o2, ha in slots:
+            far = abs(o1[0]) > 20 or abs(o1[1]) > 30
+            lead = dict(arrowstyle="-", color=MUTED, lw=0.7, shrinkA=0, shrinkB=7) if far else None
+            t1 = ax.annotate(r.name, (r.x, r.y), xytext=o1, textcoords="offset points", ha=ha,
+                             va="center", fontsize=11, fontweight=800, color=INK, zorder=6,
+                             arrowprops=lead)
+            t2 = ax.annotate(r.sub, (r.x, r.y), xytext=o2, textcoords="offset points", ha=ha,
+                             va="center", fontsize=9.5, color=INK2, zorder=6)
+            for t in (t1, t2):
+                t.update_positions(rend)
+            b = [t.get_window_extent(rend).expanded(1.04, 1.1) for t in (t1, t2)]
+            cost = sum(overlap(x, y) for x in b for y in obst)
+            if best is None or cost < best[0]:
+                if best is not None:
+                    best[1].remove()
+                    best[2].remove()
+                best = (cost, t1, t2, b)
+            else:
+                t1.remove()
+                t2.remove()
+            if cost == 0:
+                break
+        taken += best[3]
+
+
+def plot_bars(path, s: pd.Series, bold: str, regular: str, tags, xlabel: tuple[str, str],
+              note: str = "", avg: float | None = None, avg_label: str = "Sample Avg",
+              n_green: int = 1, fmt: str = "{:.1f}%"):
+    """Horizontal bars, sorted, top `n_green` in green and the rest grey, values at bar ends."""
+    import matplotlib.pyplot as plt
+
+    s = s.sort_values()
+    with plt.rc_context(rc()):
+        fig = _new()
+        top = header(fig, bold, regular, tags)
+        ax = fig.add_axes([0.25, 0.17, 0.69, top - 0.23])
+        cols = [GREEN if i >= len(s) - n_green else "#c4c4c4" for i in range(len(s))]
+        ax.barh(s.index, s.values, color=cols, height=0.62)
+        for i, v in enumerate(s.values):
+            ax.text(v + s.max() * 0.012, i, fmt.format(v), va="center", fontsize=12,
+                    fontweight=700, color=INK)
+        ax.tick_params(axis="y", labelcolor=INK, labelsize=12.5)
+        if avg is not None:
+            _avg_line(ax, avg, "x", avg_label)
+        _axes(ax, grid="x")
+        ax.set_xlim(0, s.max() * 1.15)
+        axis_title(ax, "x", *xlabel)
+        footer(fig, note)
+        _save(fig, path)
 
 
 def plot_perception(path, velocity: tuple[float, float], pose: tuple[float, float],
                     head_err_median: float, head_err_gt90: float):
-    """Unseen share of defender-frames and of PVL: direction of travel vs pose head yaw."""
     import matplotlib.pyplot as plt
 
     with plt.rc_context(rc()):
-        fig, ax = plt.subplots(figsize=(9, 5.4), dpi=150)
-        fig.subplots_adjust(top=0.76, bottom=0.14, left=0.25, right=0.95)
-        cats = ["defender-frames\nwhere ball unseen", "share of PVL\nthat is unseen"]
+        fig = _new()
+        top = header(fig, "The Unseen", "Pass Is Rarer Than You Think",
+                     ("2 pose matches", "Outfield defenders", "Ball 1 s before the pass"))
+        ax = fig.add_axes([0.27, 0.17, 0.67, top - 0.23])
+        cats = ["Defender-frames with\nthe ball unseen", "Share of PVL that\nis unseen"]
         y = np.arange(2)
-        for k, (vals, lab, col) in enumerate([(velocity, "direction of travel", BLUE),
+        for k, (vals, lab, col) in enumerate([(velocity, "direction of travel", "#c4c4c4"),
                                                (pose, "body pose (head)", GREEN)]):
-            yy = y + (0.2 if k == 0 else -0.2)
+            yy = y + (-0.2 if k == 0 else 0.2)
             ax.barh(yy, np.array(vals) * 100, height=0.36, color=col)
             for v, yv in zip(vals, yy, strict=True):
-                ax.text(v * 100 + 0.25, yv, f"{v:.1%}  {lab}", va="center", fontsize=10,
-                        color=TEXT)
-        ax.set_yticks(y, cats, fontsize=10.5)
+                ax.text(v * 100 + 0.25, yv, f"{v:.1%}", va="center", fontsize=13,
+                        fontweight=800, color=INK)
+                ax.text(v * 100 + 1.6, yv, lab, va="center", fontsize=11.5, color=INK2)
+        ax.set_yticks(y, cats)
+        ax.tick_params(axis="y", labelcolor=INK, labelsize=12.5)
         ax.invert_yaxis()
-        _axes(ax)
-        ax.grid(axis="y", visible=False)
+        _axes(ax, grid="x")
         ax.set_xlim(0, 19)
         ax.set_xticks([0, 4, 8, 12, 16])
-        ax.xaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
-        ax.tick_params(axis="y", labelcolor=TEXT)
-        _header(fig, "Without pose, the cost of not seeing is overstated 3–5×",
-                f"Direction of travel vs head yaw: median {head_err_median:.0f}° apart, "
-                f">90° in {head_err_gt90:.0%} of frames  ·  {CREDIT}", y=0.96)
-        fig.savefig(path)
-        plt.close(fig)
-
-
-def plot_phase(path, shares: dict[str, float], league: float,
-               frames: dict[str, int] | None = None):
-    import matplotlib.pyplot as plt
-
-    names = {"defending_direct": "vs direct play", "defending_transition": "transition",
-             "low_block": "low block", "defending_set_play": "set play",
-             "defending_quick_break": "quick break", "chaotic": "chaotic",
-             "medium_block": "medium block", "high_block": "high block"}
-    frames = frames or {}
-    s = pd.Series({names[k] + (f"  (n={frames[k]:,})" if k in frames else ""): v
-                   for k, v in shares.items() if k in names}).sort_values()
-    with plt.rc_context(rc()):
-        fig, ax = plt.subplots(figsize=(9, 5.6), dpi=150)
-        fig.subplots_adjust(top=0.78, bottom=0.12, left=0.27, right=0.95)
-        ax.barh(s.index, s * 100, color=BLUE, height=0.62)
-        for i, v in enumerate(s):
-            ax.text(v * 100 + 0.2, i, f"{v:.1%}", va="center", fontsize=10, color=TEXT)
-        ax.axvline(league * 100, color=GREEN, linewidth=1.2, linestyle=(0, (4, 3)))
-        ax.text(league * 100, len(s) - 0.4, f" all phases {league:.1%}", color=GREEN,
-                fontsize=9.5)
-        ax.tick_params(axis="y", labelsize=10.5, labelcolor=TEXT)
-        _axes(ax)
-        ax.grid(axis="y", visible=False)
-        ax.set_xlabel("threat one better-placed defender would have removed (%)", fontsize=10)
-        _header(fig, "Positioning costs most against direct play and in transition",
-                "Defending team's phase of play, n = frames  ·  " + CREDIT, y=0.96)
-        fig.savefig(path)
-        plt.close(fig)
+        axis_title(ax, "x", "Share", "%")
+        footer(fig, f"Direction of travel vs head yaw: median {head_err_median:.0f}° apart, "
+                    f">90° in {head_err_gt90:.0%} of frames.")
+        _save(fig, path)
 
 
 def plot_team_lines(path, lines: pd.DataFrame):
-    """Stacked share of each team's recoverable threat by line of the responsible defender."""
     import matplotlib.pyplot as plt
 
-    order = ["centre-back", "full-back", "midfield", "forward"]
+    order = [("centre-back", GREEN, BG), ("full-back", DARK, BG), ("midfield", "#9b9b9b", BG),
+             ("forward", "#dadada", INK)]
     t = lines.sort_values("centre-back")
     with plt.rc_context(rc()):
-        fig, ax = plt.subplots(figsize=(10, 6.4), dpi=150)
-        fig.subplots_adjust(top=0.8, bottom=0.1, left=0.2, right=0.97)
+        fig = _new()
+        top = header(fig, "Who Holds", "the Positioning Cost?",
+                     ("A-League 2024/25", "20 matches", "Share by defender's line"))
+        ax = fig.add_axes([0.2, 0.15, 0.76, top - 0.27])
         left = np.zeros(len(t))
-        for c in order:
+        for c, col, txt in order:
             v = t[c].to_numpy() * 100
-            ax.barh(t.team, v, left=left, color=LINE_COLOURS[c], height=0.66,
-                    edgecolor=BG, linewidth=2, label=c)
+            ax.barh(t.team, v, left=left, color=col, height=0.68, edgecolor=BG, linewidth=2,
+                    label=c.capitalize())
             for i, (lv, vv) in enumerate(zip(left, v, strict=True)):
                 if vv >= 9:
                     ax.text(lv + vv / 2, i, f"{vv:.0f}", ha="center", va="center",
-                            fontsize=8.5, color=BG, fontweight="bold")
+                            fontsize=10.5, color=txt, fontweight=700)
             left += v
-        ax.tick_params(axis="y", labelsize=10, labelcolor=TEXT)
-        _axes(ax)
-        ax.grid(False)
+        ax.tick_params(axis="y", labelcolor=INK, labelsize=11.5)
+        _axes(ax, grid="none")
         ax.set_xlim(0, 100)
-        ax.set_xlabel("share of the team's recoverable threat (%)", fontsize=10)
-        ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=4, frameon=False,
-                  fontsize=10, labelcolor=TEXT)
-        _header(fig, "Who holds the positioning cost?",
-                "Line of the defender whose best move removes most threat  ·  " + CREDIT,
-                y=0.97)
-        fig.savefig(path)
-        plt.close(fig)
+        ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4, frameon=False,
+                  fontsize=12, labelcolor=INK, handlelength=1.2)
+        axis_title(ax, "x", "Share of Recoverable Threat", "%")
+        footer(fig, "Line of the defender whose best move removes most threat in each frame.")
+        _save(fig, path)
+
+
+def plot_pitch_grid(path, panels: list[dict], bold: str, regular: str, tags, note: str):
+    """Half pitches (vertical, goal at the top), one per panel: heatmap and/or ghost arrows.
+
+    panel: title, and optionally heat (x, y, v, bins) and arrows (DataFrame x, y, dx, dy).
+    Coordinates in the attacking frame: the defended goal is at +x.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap
+
+    cmap = LinearSegmentedColormap.from_list("g", [BG, "#c9f2c9", GREEN, "#006b00"])
+    with plt.rc_context(rc()):
+        fig = _new()
+        top = header(fig, bold, regular, tags)
+        n = len(panels)
+        w = 0.9 / n
+        for i, pnl in enumerate(panels):
+            ax = fig.add_axes([0.05 + i * w, 0.12, w * 0.94, top - 0.2])
+            p = _pitch(ax, 105.0, 68.0, vertical=True, half=True)
+            if "heat" in pnl:
+                hx, hy, hv, bins = pnl["heat"]
+                st = p.bin_statistic(hx, hy, values=hv, statistic="mean", bins=bins)
+                p.heatmap(st, ax=ax, cmap=cmap, edgecolors=BG, linewidth=0.6, zorder=0,
+                          vmin=0, vmax=pnl.get("vmax"))
+            if "arrows" in pnl:
+                a = pnl["arrows"]
+                k = pnl.get("scale", 3.0)
+                p.arrows(a.x, a.y, a.x + k * a.dx, a.y + k * a.dy, ax=ax, color=GREEN,
+                         width=2.2, headwidth=4, headlength=4, zorder=3)
+                p.scatter(a.x, a.y, ax=ax, s=14, color=DARK, zorder=4)
+            ax.set_title(pnl["title"], fontsize=15, fontweight=800, fontstyle="italic",
+                         color=INK, loc="left", pad=8)
+        footer(fig, note)
+        _save(fig, path)

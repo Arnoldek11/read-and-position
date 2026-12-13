@@ -20,12 +20,8 @@ import numpy as np
 import orjson
 import pandas as pd
 
-from readpos.io import load_match, match_dir
+from readpos.io import ROLE_LINE, load_match, match_dir
 from readpos.paths import reports_dir
-
-LINES = {"CB": "centre-back", "LCB": "centre-back", "RCB": "centre-back",
-         "LB": "full-back", "RB": "full-back", "LWB": "full-back", "RWB": "full-back",
-         "LW": "forward", "RW": "forward", "CF": "forward", "LF": "forward", "RF": "forward"}
 
 
 def team_names(match_ids) -> dict[int, str]:
@@ -58,7 +54,7 @@ def main() -> None:
     mids = sorted(R.match_id.unique())
     roles = pd.concat([load_match(m).meta.players[["player_id", "role"]] for m in mids])
     roles = roles.drop_duplicates("player_id").set_index("player_id").role
-    R["line"] = R.defender_id.map(roles).map(LINES).fillna("midfield")
+    R["line"] = R.defender_id.map(roles).map(ROLE_LINE).fillna("midfield")
 
     # one row per frame: ETC and the single best defender move
     i = R.groupby(["match_id", "sample_id"]).pvl.idxmax()

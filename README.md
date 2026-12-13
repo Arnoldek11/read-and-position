@@ -8,7 +8,7 @@ data only (A-League 2024/25, 20 matches).
 
 ![Two ways a defender loses value](reports/final/fig1_hero.png)
 
-*Figure 1. Two defenders (coral), 0.6 s before a pass. Green lines: next-action probabilities
+*Figure 1. Two defenders (green), 0.6 s before a pass. Lines: next-action probabilities
 (pose model). Dashed ring: the ghost, the best spot reachable in 1 s. Cone: field of view 1 s
 earlier, from head yaw. A could have cut 12.2 mxG, but the ball was behind them: the loss is
 **unseen**. B had the ball in view and stood 4.6 m from a spot worth 14.2 mxG: **misplaced**.*
@@ -104,6 +104,7 @@ Set `READPOS_DATA_DIR` to keep the data outside the repository. Tests: `pytest` 
 needed).
 
 **Libraries reused:** numpy, pandas, pyarrow, scipy, scikit-learn, LightGBM, matplotlib,
-mplsoccer (pitch drawing), orjson. All models and metrics are implemented here.
+mplsoccer (pitch drawing), orjson; Barlow font (SIL OFL). All models and metrics are implemented
+here.
 
 MIT licence, see [LICENSE.md](LICENSE.md).
