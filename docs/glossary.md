@@ -18,6 +18,13 @@ easier to read and compare.
   likely to do next, the defending team concedes about a 3.2% chance of a goal from this moment.
 - *"A 1.6 m move cuts 12.2 mxG"* means that with the highlighted defender at the ghost
   position, 1.6 m away, the chance drops by 1.22 percentage points, to about 2.0%.
+- *The 3D row* shows the same scene 1 s before, the moment the model checks what the defender
+  could see, from a camera behind them looking towards the ball. It is rebuilt from tracking
+  (positions) and pose (head direction): the lit area on the grass is their field of view, the
+  dark area their blind spot. A's ball is in the blind spot (**unseen**). B saw the ball, but
+  Klimala (#9), the 55% pass target 4.8 m away, was in the blind spot: B was watching the ball
+  and lost the runner. Because the ball was in view, the model treats the better position as
+  reachable in time, so the loss counts as **misplaced**, a starting-position problem.
 
 ## Other terms
 
@@ -34,6 +41,7 @@ easier to read and compare.
   best reachable spot.
 - **PVL_unseen / PVL_misplaced:** the part of PVL that was out of reach because the ball was
   outside the defender's field of view (±100° from head direction), versus the part that was
-  reachable even so.
+  reachable even so. The split is decided by the ball, not by other players: a defender who
+  watches the ball and loses a runner (Figure 1 B) is misplaced.
 - **Recoverable share (teams):** Σ over frames of the best single-defender PVL / Σ ETC. It is
   the share of the threat conceded that one better-placed defender would have removed.

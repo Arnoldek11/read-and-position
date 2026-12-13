@@ -229,7 +229,7 @@ def fit_window(xs, ys, length: float, width: float, aspect: float = 1.1, pad: fl
     return (cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2)
 
 
-def _legend_pitch(fig, y=0.075, ncol=6):
+def _legend_pitch(fig, y=0.075, ncol=6, blind: bool = False):
     from matplotlib.lines import Line2D
 
     h = [Line2D([], [], marker="o", ls="", color=DARK, mec=BG, ms=10, label="attackers"),
@@ -242,34 +242,64 @@ def _legend_pitch(fig, y=0.075, ncol=6):
                 label="possible pass · % = probability it is the next action"),
          Line2D([], [], color=GREEN, lw=7, alpha=0.2,
                 label="field of view 1 s earlier (head direction)")]
+    if blind:
+        from matplotlib.patches import Patch
+
+        h.append(Patch(facecolor="#1a1a1a", alpha=0.42, label="3D: blind spot (dark)"))
     fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, y), ncol=ncol,
                frameon=False, fontsize=12.5, labelcolor=INK, handletextpad=0.6,
                columnspacing=2.2)
 
 
 HERO_SIZE = (17.6, 9.9)  # 16:9, larger canvas so players are not crowded
+HERO_SIZE_3D = (17.6, 13.2)  # with the row of 3D views underneath
 HERO_BOTTOM = 0.2
 HERO_PANEL_ASPECT = 1.4  # pitch window width / height, matches the panel shape
 
 
 def plot_hero(path, bold: str, regular: str, tags, panels: list[dict], note: str = ""):
-    """Side-by-side frames; panel dict: frame (draw_frame kwargs), title, caption."""
+    """Side-by-side frames; panel dict: frame (draw_frame kwargs), title, caption. Optional
+    view (view3d.draw_view kwargs), view_title and view_labels {player_id or 'ball': text} add a
+    row of 3D 'what they could see' scenes underneath."""
     import matplotlib.pyplot as plt
 
+    from . import view3d
+
+    with_views = all("view" in p for p in panels)
     with plt.rc_context(rc()):
-        fig = _new(HERO_SIZE)
+        fig = _new(HERO_SIZE_3D if with_views else HERO_SIZE)
         top = header(fig, bold, regular, tags)
         n = len(panels)
         gap, left = 0.05, 0.045
         w = (0.91 - gap * (n - 1)) / n
+        bottom = 0.43 if with_views else HERO_BOTTOM
         for i, pnl in enumerate(panels):
-            ax = fig.add_axes([left + i * (w + gap), HERO_BOTTOM, w, top - HERO_BOTTOM - 0.12])
+            x = left + i * (w + gap)
+            ax = fig.add_axes([x, bottom, w, top - bottom - 0.11])
             draw_frame(ax, **pnl["frame"])
-            ax.text(0, 1.13, pnl["title"], transform=ax.transAxes, fontsize=20, fontweight=800,
+            ax.annotate(pnl["title"], (0, 1), xycoords="axes fraction", xytext=(0, 52),
+                        textcoords="offset points", fontsize=20, fontweight=800,
+                        fontstyle="italic", color=INK, va="bottom")
+            ax.annotate(pnl["caption"], (0, 1), xycoords="axes fraction", xytext=(0, 6),
+                        textcoords="offset points", fontsize=13, color=INK2, va="bottom",
+                        linespacing=1.4)
+            if not with_views:
+                continue
+            vx = fig.add_axes([x, 0.14, w, 0.23])
+            _, anchors = view3d.draw_view(vx, **pnl["view"], camera="ball")
+            vx.text(-vx.get_xlim()[1], 1.06, pnl["view_title"], fontsize=15, fontweight=800,
                     fontstyle="italic", color=INK, va="bottom")
-            ax.text(0, 1.015, pnl["caption"], transform=ax.transAxes, fontsize=13,
-                    color=INK2, va="bottom", linespacing=1.4)
-        _legend_pitch(fig, y=0.085, ncol=3)
+            for k, (key, txt) in enumerate(pnl.get("view_labels", {}).items()):
+                if key not in anchors:
+                    continue
+                px, py = anchors[key]
+                tx = float(np.clip(px + (0.5 if px < 0 else -0.5), -2.2, 2.2))
+                vx.annotate(txt, (px, py), xytext=(tx, 0.78 - 0.2 * k), ha="center",
+                            va="bottom", fontsize=12, fontweight=700, color=INK, zorder=600,
+                            arrowprops=dict(arrowstyle="-", color=INK, lw=1.1),
+                            bbox=dict(boxstyle="round,pad=0.25", fc=BG, ec="none", alpha=0.85))
+        _legend_pitch(fig, y=0.072 if with_views else 0.085, ncol=4 if with_views else 3,
+                      blind=with_views)
         footer(fig, note)
         _save(fig, path)
 

@@ -13,15 +13,15 @@ matches, body pose for two of them.
 
 ![Two ways a defender loses value](reports/final/fig1_hero.png)
 
-*Figure 1. Two defenders (green). %: probability each pass is the next action. Dashed ring:
-the ghost, best spot reachable in 1 s. Cone: field of view 1 s earlier. A, 0.6 s before a
-pass, could cut 12.2 mxG, but the ball was behind them: **unseen**. B, Vriends at the pass
-before a Sydney FC goal, saw the ball and stood 3.5 m from a spot worth
-24.1 mxG: **misplaced**.*
+*Figure 1. Top: two defenders (green); %: probability each pass is next; dashed ring:
+the ghost, best spot reachable in 1 s; cone: field of view 1 s earlier. Bottom: 1 s earlier in
+3D, looking towards the ball. A could cut 12.2 mxG, but the ball was in their blind spot:
+**unseen**. B, Vriends before a Sydney FC goal, watched the ball while Klimala (#9) was out of
+view; a reachable 3.5 m step cuts 24.1 mxG: **misplaced**.*
 
 ## Why this problem
 
-Defending is mostly judged through events: tackles, interceptions, clearances. Good positioning often means nothing happens, so it leaves no trace. Tracking
+Defending is judged through events: tackles, interceptions, clearances. Good positioning often means nothing happens, so it leaves no trace. Tracking
 shows where everyone stood, not whether it was the right place. And a defender can only react
 to what they saw: a coach treats "didn't scan" very differently from "started in the wrong
 place". We wanted one number that separates the two.
@@ -55,8 +55,8 @@ Head direction carries a third of the gain; the advantage fades after about 1.2 
 misplaced defender at each moment, one better-placed defender would have removed **9.6%** of
 the threat a team faces: 15% against direct play, 11% in transition, 6.5% in a high block.
 Centre-backs hold half of it. Teams range from 8.4% (Melbourne City) to 11.6% (Newcastle), mostly within each
-other's intervals. The threat measure matches reality: per team-match it correlates 0.77 with
-shots conceded.
+other's intervals. Per team-match, threat conceded correlates 0.77 with shots
+conceded.
 
 ![Results](reports/final/fig2_results.png)
 
@@ -71,8 +71,7 @@ too weak to rank players from a few matches.
 **Not seeing vs standing wrong.** Direction of travel is a poor stand-in for where a defender
 looks: a median 36° from the pose head direction, more than 90° off in 13% of frames. With it, 12% of defender-frames count as
 "unseen", carrying 10% of PVL; with pose, only **3.5%, carrying 2%**. Most lost value is plain
-misplacement, and tracking alone overstates the vision cost three to five times. Robust across a
-sensitivity grid.
+misplacement, and tracking alone overstates the vision cost three to five times.
 
 More: [prediction](docs/results_predict.md), [pose](docs/results_pose.md),
 [PVL](docs/results_pvl.md), [teams](docs/results_teams.md), [charts](docs/gallery.md).
@@ -84,16 +83,17 @@ More: [prediction](docs/results_predict.md), [pose](docs/results_pose.md),
   problem), by phase and line.
 - **Analysts** get ETC, a frame-level exposure measure that agrees with shots conceded.
 - **Open source** (MIT): the reach model, the field-of-view model and the ghost search are
-  separate modules (`reach.py`, `pose.py`, `optimise.py`) that can be reused with other
-  tracking data, and one command rebuilds every number and chart. With more pose matches, the
-  vision split could become a scouting and player development tool.
+  separate modules (`reach.py`, `pose.py`, `optimise.py`), as is a 3D view of what a defender
+  could see (`view3d.py`), reusable with other tracking data; one command rebuilds every
+  number and chart. With more pose matches, the vision split could support scouting and
+  player development.
 
 ## Limitations
 
 - Pose exists for two matches, so the vision results are a proof of concept; the 20-match
   numbers use direction of travel, shown above to be biased.
 - The attack does not react when the ghost moves; one defender moves at a time.
-- Pass physics are static and failed passes are worth zero (no counter-attack value).
+- Pass physics are static; failed passes are worth zero.
 - Carries are not predicted.
 
 ## Reproduce
@@ -108,7 +108,7 @@ uv run python reproduce.py --mode full    # all 20 matches, ~2 h
 uv run pytest                             # tests, no data needed
 ```
 
-Set `READPOS_DATA_DIR` to keep the data outside the repository.
+Set `READPOS_DATA_DIR` to store the data elsewhere.
 
 **Libraries reused:** numpy, pandas, pyarrow, scipy, scikit-learn, LightGBM, matplotlib,
 mplsoccer, orjson; Barlow font (SIL OFL). All models and metrics are our own code. Licence:

@@ -26,6 +26,7 @@ from readpos.optimise import GhostConfig, _orientation, _state, optimal_position
 from readpos.paths import reports_dir
 from readpos.predict import feature_table
 from readpos.threat import fit_threat_model
+from readpos.view3d import relative_angle
 from readpos.viz import (
     HERO_PANEL_ASPECT,
     fit_window,
@@ -91,21 +92,43 @@ def panel(mid: int, sid: int, did: int, model, rep) -> dict:
                  carrier_xy=(cx, cy), highlights=[h], length=m.meta.pitch_length,
                  width=m.meta.pitch_width, carrier_yaw=c_yaw, fov_deg=cfg.fov.peripheral_deg,
                  window=window, ball0=tuple(ball0))
+    # the 3D view: everyone 1 s earlier, when the model checks what the defender could see
+    prev["number"] = prev.player_id.map(num).astype(float)
+    top_c = big.sort_values("p").iloc[-1]
+    att = snap[snap.is_att]
+    tid = int(att.player_id.iloc[np.argmin(np.hypot(att.x - top_c.x, att.y - top_c.y))])
+    me0, tg0 = (prev[prev.player_id == i].iloc[0] for i in (did, tid))
+    view = dict(players=prev[["x", "y", "is_att", "player_id", "number"]], defender_id=did,
+                yaw=float(yaw[0]), ball_xy=tuple(ball0), length=m.meta.pitch_length,
+                width=m.meta.pitch_width, fov_deg=cfg.fov.peripheral_deg)
+    target = dict(player_id=tid, number=float(num.get(tid, np.nan)), p=float(top_c.p),
+                  dist_m=float(np.hypot(tg0.x - me0.x, tg0.y - me0.y)),
+                  angle=relative_angle(float(yaw[0]), me0.x, me0.y, tg0.x, tg0.y),
+                  ball_angle=relative_angle(float(yaw[0]), me0.x, me0.y, *ball0))
     stats = {"match_id": mid, "sample_id": sid, "frame": f, "defender_id": did,
              "orient_src": str(src[0]), "move_m": move, "lead_s": float(sub.lead_s.iloc[0]),
              **{k: float(info[k]) for k in ("etc_actual", "pvl", "pvl_unseen")},
              "unseen": bool(info["unseen"])}
-    return {"frame": frame, "stats": stats}
+    return {"frame": frame, "stats": stats, "view": view, "target": target}
 
 
 def hero(path, b=HERO_B) -> list[dict]:
     rep = reports_dir()
     model = fit_threat_model(available_matches())
     pa, pb = panel(*HERO_A, model, rep), panel(*b, model, rep)
-    titles = (("A", "Didn't see it coming"), ("B", "Saw it, still out of place"))
+    titles = (("A", "Never saw the ball"), ("B", "Saw the ball, lost the runner"))
     for p, (tag, what) in zip((pa, pb), titles, strict=True):
         s = p["stats"]
         p["title"] = f"{tag} · {what}"
+        t = p["target"]
+        seen = abs(t["angle"]) <= p["view"]["fov_deg"]
+        ball_txt = ("ball in view" if abs(t["ball_angle"]) <= p["view"]["fov_deg"]
+                    else "ball in the blind spot")
+        p["view_title"] = f"{tag} · 1 s earlier, in 3D, looking towards the ball"
+        p["view_labels"] = {"ball": ball_txt,
+                            t["player_id"]: f"#{t['number']:.0f}, {t['p']:.0%} pass target, "
+                                            f"{t['dist_m']:.1f} m: "
+                                            + ("in view" if seen else "outside the view")}
         why = ("Ball outside their field of view 1 s earlier: better spot out of reach"
                if s["unseen"] else "Ball in view: the better spot was reachable in time")
         when = "at the pass" if s["lead_s"] < 0.05 else f"{s['lead_s']:.1f} s before the pass"
