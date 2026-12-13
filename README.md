@@ -95,9 +95,9 @@ Details: [results_predict](docs/results_predict.md), [results_pose](docs/results
 
 ```bash
 uv sync                                   # Python 3.11–3.12; or: pip install -e .
-python scripts/download_data.py           # SkillCorner open data + pose (git-lfs, ~3.5 GB)
-python reproduce.py --mode quick          # one match end to end, a few minutes
-python reproduce.py --mode full           # all 20 matches (slow: LOMO + PVL ≈ 2 h)
+uv run python scripts/download_data.py    # SkillCorner open data + pose (git-lfs, ~3.5 GB)
+uv run python reproduce.py --mode quick   # one match, ~3 min
+uv run python reproduce.py --mode full    # all 20 matches, ≈ 2 h
 ```
 
 Set `READPOS_DATA_DIR` to keep the data outside the repository. Tests: `pytest` (no data
