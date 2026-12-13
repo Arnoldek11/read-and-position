@@ -28,7 +28,6 @@ from readpos.threat import fit_threat_model
 
 QUICK_MATCH = 1925299
 QUICK_POSS = 150  # possessions for the quick PVL run
-HERO = "1925299:55:51043"  # README fig. 1 (largest unseen-only PVL in the full pose run)
 
 
 def data_layer_checks(match_ids: list[int]) -> dict:
@@ -117,8 +116,9 @@ def main() -> None:
         runpy.run_path(str(scripts / "pvl_stability.py"), run_name="__main__")
         runpy.run_path(str(scripts / "run_teams.py"), run_name="__main__")
 
-    print("== figures: reports/final/fig1_hero.png, fig2_lead_time.png")
-    sys.argv = ["make_figures.py"] + (["--hero", HERO] if a.mode == "quick" else [])
+    out = "quick" if a.mode == "quick" else "final"  # quick never overwrites README figures
+    print(f"== figures: reports/{out}/fig1_hero.png, fig2_results.png (+ gallery in full mode)")
+    sys.argv = ["make_figures.py", "--out", out]
     runpy.run_path(str(scripts / "make_figures.py"), run_name="__main__")
 
 

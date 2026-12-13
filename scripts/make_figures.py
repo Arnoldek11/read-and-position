@@ -1,16 +1,20 @@
-"""README figures.
+"""Figures: README (fig1_hero, fig2_results) and a gallery for the docs.
 
-    python scripts/make_figures.py [--hero MATCH:SAMPLE:DEFENDER]
+    python scripts/make_figures.py
 
-fig1_hero.png: one frame, Layer 1 (pass probabilities from the pose model), Layer 3 (ghost
-defender) and the defender's field of view from pose head yaw at t - h.
-fig2_lead_time.png: next-action top-1 accuracy vs time before release, tracking vs pose.
-Default hero: the frame with the largest PVL that is unseen-only (pose orientation).
+fig1_hero.png   one frame, two defenders, two kinds of loss: one did not see the ball 1 s
+                earlier (PVL all unseen), one saw it and was still misplaced. Pass
+                probabilities from the pose model; fields of view from pose head yaw.
+fig2_results.png  A: next-action accuracy vs time before release, tracking vs pose (needs
+                run_pose.py); B: recoverable share per team (needs run_teams.py, full mode).
+gallery_*.png   perception (pose vs velocity), phases, lines per team (full mode outputs).
+The hero frame is fixed (HERO) so the README stays stable: 1925299 frame 412 holds the largest
+unseen-only PVL of the pose run and, in the same frame, a seen-but-misplaced defender.
 """
 
 from __future__ import annotations
 
-import argparse
+import json
 
 import numpy as np
 import pandas as pd
@@ -21,19 +25,22 @@ from readpos.optimise import GhostConfig, _orientation, _state, optimal_position
 from readpos.paths import reports_dir
 from readpos.predict import feature_table
 from readpos.threat import fit_threat_model
-from readpos.viz import BLUE, ORANGE, plot_freeze_frame, plot_lead_curve
+from readpos.viz import (
+    CREDIT,
+    fit_window,
+    plot_hero,
+    plot_perception,
+    plot_phase,
+    plot_results,
+    plot_team_lines,
+)
+
+HERO_A = (1925299, 55, 51043)  # largest unseen-only PVL in the pose run
+HERO_B = (1996435, 847, 998256)  # seen, misplaced: large PVL, clear 4.6 m move
 
 
-def pick_hero(rep) -> tuple[int, int, int]:
-    J = pd.read_parquet(rep / "pvl_pose.parquet")
-    J = J[J.orient_src.str.startswith("pose") & J.unseen]
-    r = J.sort_values("pvl_unseen", ascending=False).iloc[0]
-    return int(r.match_id), int(r.sample_id), int(r.defender_id)
-
-
-def hero(mid: int, sid: int, did: int, path) -> dict:
-    rep = reports_dir()
-    model = fit_threat_model(available_matches())
+def panel(mid: int, sid: int, did: int, model, rep) -> dict:
+    """Everything one hero panel needs, for defender `did` at sampled frame `sid`."""
     m = load_match(mid, pose=True)
     T = feature_table([mid])
     P = pd.read_parquet(rep / "pose_lomo.parquet")
@@ -41,52 +48,91 @@ def hero(mid: int, sid: int, did: int, path) -> dict:
                                       [["sample_id", "cand_id", "p_pose"]],
                                       on=["sample_id", "cand_id"])
     cfg = GhostConfig(orientation="auto")
-    info = optimal_position(m, sub, model, sid, did, "p_pose", cfg)
     f, team, sgn = int(sub.frame.iloc[0]), int(sub.team_id.iloc[0]), int(sub.sign.iloc[0])
+    lag = int(round(cfg.horizon_s * 10))
     snap = _state(m.players, np.array([f]), np.array([team]))
-    rot = np.pi if sgn < 0 else 0.0
+    prev = _state(m.players, np.array([f - lag]), np.array([team]))
+    num = m.meta.players.set_index("player_id").number
+    snap["number"] = snap.player_id.map(num).astype(float)
+    info = optimal_position(m, sub, model, sid, did, "p_pose", cfg)
+    v0 = prev[prev.player_id == did][["vx", "vy"]].to_numpy(float)
+    yaw, src = _orientation(m, np.array([f - lag]), np.array([did]), np.array([sgn]), v0, "auto")
+    ball0 = m.ball.set_index("frame").loc[f - lag, ["ball_x", "ball_y"]].to_numpy(float) * sgn
     co = carrier_orientation(m.pose)
     c = co[(co.frame == f) & (co.player_id == sub.carrier_id.iloc[0])]
-    c_yaw = float(c.head_yaw.iloc[0]) + rot if len(c) else None
-    lag = int(round(cfg.horizon_s * 10))
-    prev = _state(m.players, np.array([f - lag]), np.array([team]))
-    v0 = prev[prev.player_id == did][["vx", "vy"]].to_numpy(float)
-    d_yaw, src = _orientation(m, np.array([f - lag]), np.array([did]), np.array([sgn]), v0,
-                              "auto")
+    c_yaw = float(c.head_yaw.iloc[0]) + (np.pi if sgn < 0 else 0.0) if len(c) else None
     cands = sub.rename(columns={"p_pose": "p"})[["x", "y", "p", "is_shot"]]
-    cx, cy = sub.c_x.iloc[0], sub.c_y.iloc[0]
-    ax_, ay_ = info["actual_x"], info["actual_y"]
+    cx, cy = float(sub.c_x.iloc[0]), float(sub.c_y.iloc[0])
     big = cands[(cands.is_shot == 0) & (cands.p >= 0.03)]
-    xs = np.r_[cx, ax_, big.x]
-    ys = np.r_[cy, ay_, big.y]
-    half = m.meta.pitch_length / 2
-    window = (max(xs.min() - 6, -half - 2), half + 3,
-              max(ys.min() - 6, -m.meta.pitch_width / 2 - 1),
-              min(max(ys.max() + 14, 12), m.meta.pitch_width / 2 + 1))  # headroom: info box
-    tag = "never saw the pass coming" if info["unseen"] else "saw it and was still misplaced"
-    plot_freeze_frame(snap[["x", "y", "is_att", "player_id"]], cands, (cx, cy), info, path,
-                      m.meta.pitch_length, m.meta.pitch_width, carrier_yaw=c_yaw,
-                      defender_yaw=float(d_yaw[0]), fov_deg=cfg.fov.peripheral_deg,
-                      window=window,
-                      title=f"The ringed defender {tag}")
-    return {"match_id": mid, "sample_id": sid, "defender_id": did, "frame": f,
-            "orient_src": str(src[0]), "pvl": info["pvl"], "pvl_unseen": info["pvl_unseen"],
-            "etc_actual": info["etc_actual"]}
+    xs = np.r_[cx, big.x, info["actual_x"], info["ghost_x"], ball0[0]]
+    ys = np.r_[cy, big.y, info["actual_y"], info["ghost_y"], ball0[1]]
+    window = fit_window(xs, ys, m.meta.pitch_length, m.meta.pitch_width, aspect=1.0)
+    move = float(np.hypot(info["ghost_x"] - info["actual_x"], info["ghost_y"] - info["actual_y"]))
+    h = {**info, "yaw": float(yaw[0]), "number": float(num.get(did, np.nan))}
+    frame = dict(snap=snap[["x", "y", "is_att", "player_id", "number"]], cands=cands,
+                 carrier_xy=(cx, cy), highlights=[h], length=m.meta.pitch_length,
+                 width=m.meta.pitch_width, carrier_yaw=c_yaw, fov_deg=cfg.fov.peripheral_deg,
+                 window=window)
+    stats = {"match_id": mid, "sample_id": sid, "frame": f, "defender_id": did,
+             "orient_src": str(src[0]), "move_m": move, "lead_s": float(sub.lead_s.iloc[0]),
+             **{k: float(info[k]) for k in ("etc_actual", "pvl", "pvl_unseen")},
+             "unseen": bool(info["unseen"])}
+    return {"frame": frame, "ball0": tuple(ball0), "stats": stats}
+
+
+def hero(path, b=HERO_B) -> list[dict]:
+    rep = reports_dir()
+    model = fit_threat_model(available_matches())
+    pa, pb = panel(*HERO_A, model, rep), panel(*b, model, rep)
+    titles = (("A", "Didn't see it coming"), ("B", "Saw it, still out of place"))
+    for p, (tag, what) in zip((pa, pb), titles, strict=True):
+        s = p["stats"]
+        p["title"] = f"{tag} · {what}"
+        why = ("Ball outside their field of view 1 s earlier: the better spot was out of reach"
+               if s["unseen"] else "Ball in view: the better spot was reachable in time")
+        p["caption"] = (f"Threat conceded {s['etc_actual'] * 1000:.1f} mxG. A {s['move_m']:.1f} m"
+                        f" move (ghost) cuts it by {s['pvl'] * 1000:.1f} mxG.\n{why}.")
+    plot_hero(path, "Two ways a defender loses value",
+              "0.6 s before the pass · lines: where the ball goes next (pose model) · "
+              "ghost: best spot reachable in 1 s  ·  " + CREDIT, [pa, pb])
+    return [pa["stats"], pb["stats"]]
 
 
 def main() -> None:
+    import argparse
+
     ap = argparse.ArgumentParser()
-    ap.add_argument("--hero", default=None, help="MATCH:SAMPLE:DEFENDER")
+    ap.add_argument("--b", default=None, help="MATCH:SAMPLE:DEFENDER for panel B")
+    ap.add_argument("--out", default="final", help="sub-folder of reports/ (quick mode: quick)")
     a = ap.parse_args()
     rep = reports_dir()
-    out = rep / "final"
+    out = rep / a.out
     out.mkdir(parents=True, exist_ok=True)
     mt = pd.read_csv(rep / "pose_metrics_all.csv")
-    plot_lead_curve(mt, {"base": ("tracking only", BLUE), "pose": ("tracking + body pose", ORANGE)},
-                    out / "fig2_lead_time.png",
-                    title="Predicting the next action: pose sees it coming earlier")
-    mid, sid, did = (map(int, a.hero.split(":")) if a.hero else pick_hero(rep))
-    print(hero(mid, sid, did, out / "fig1_hero.png"))
+    teams, league = None, None
+    if (rep / "teams.csv").exists():
+        teams = pd.read_csv(rep / "teams.csv")
+        league = json.loads((rep / "teams_validation.json").read_text())["recoverable_share"]
+    plot_results(mt, teams, out / "fig2_results.png", league)
+    print(hero(out / "fig1_hero.png", tuple(map(int, a.b.split(":"))) if a.b else HERO_B))
+
+    if teams is None:
+        print("gallery skipped (needs full-mode outputs)")
+        return
+    gal = out / "gallery"
+    gal.mkdir(exist_ok=True)
+    s = json.loads((rep / "pvl_summary.json").read_text())
+    ps = s["pose"]
+    plot_perception(gal / "perception.png",
+                    (ps["unseen_share_velocity"], ps["unseen_pvl_share_velocity"]),
+                    (ps["unseen_share_pose"], ps["unseen_pvl_share_pose"]),
+                    s["velocity_vs_head_yaw_deg"]["median"],
+                    s["velocity_vs_head_yaw_deg"]["share_gt_90"])
+    v = json.loads((rep / "teams_validation.json").read_text())
+    R = pd.read_parquet(rep / "pvl_tracking.parquet", columns=["match_id", "sample_id", "phase"])
+    n = R.drop_duplicates(["match_id", "sample_id"]).phase.value_counts().to_dict()
+    plot_phase(gal / "phases.png", v["recoverable_share_by_phase"], v["recoverable_share"], n)
+    plot_team_lines(gal / "team_lines.png", pd.read_csv(rep / "teams_line.csv"))
 
 
 if __name__ == "__main__":

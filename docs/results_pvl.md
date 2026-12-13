@@ -75,12 +75,14 @@ misplacement.
 PVL scales with the horizon (a larger reachable set), so absolute values only compare at a fixed
 h. The unseen share stays in 2–6% of PVL across the whole grid: the qualitative conclusion holds.
 
-## Hero frame (README fig. 1)
+## Hero frames (README fig. 1)
 
-1925299, frame 412, defender 51043: ETC 32.0 mxG; the best reachable spot gives 19.9 mxG, so
-PVL = 12.2 mxG, **all of it unseen**. At t − 1 s the ball was outside the defender's field
-of view (pose head yaw); had they seen it, they could have stepped 1.6 m into the lane of the 56% pass.
-This is the largest unseen-only PVL in the pose run.
+- **A, unseen:** 1925299, frame 412, defender 51043. ETC 32.0 mxG; the best reachable spot
+  (1.6 m away) gives 19.9 mxG, so PVL = 12.2 mxG, all of it unseen: at t − 1 s the ball was
+  outside the defender's field of view (pose head yaw). Largest unseen-only PVL of the pose run.
+- **B, misplaced:** 1996435, frame 7084, defender 998256. ETC 63.0 mxG; PVL 14.2 mxG for a
+  4.6 m move towards the 27% receiver, ball in view, so none of it is unseen. Chosen among the
+  largest seen PVLs with a move ≥ 2.5 m for legibility.
 
 ## Limitations
 

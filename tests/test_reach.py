@@ -26,3 +26,13 @@ def test_unseen_shrinks_reachable_set():
     unseen = reachable_mask([0, 0], [0, 0], g, 1.0, unseen=True)
     assert unseen.sum() < seen.sum()
     assert np.all(seen[unseen])  # the unseen set is a subset of the seen set
+
+
+def test_fit_window_keeps_aspect_and_points():
+    from readpos.viz import fit_window
+
+    xs, ys = np.array([30.0, 45.0, 50.0]), np.array([-10.0, 5.0, 20.0])
+    x0, x1, y0, y1 = fit_window(xs, ys, 105.0, 68.0, aspect=1.0)
+    assert abs((x1 - x0) - (y1 - y0)) < 1e-9
+    assert x0 <= xs.min() and x1 >= 52.5  # near goal: goal line kept in view
+    assert y0 <= ys.min() and y1 >= ys.max()
