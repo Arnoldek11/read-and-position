@@ -122,13 +122,13 @@ def hero(path, b=HERO_B) -> list[dict]:
         p["title"] = f"{tag} · {what}"
         t = p["target"]
         seen = abs(t["angle"]) <= p["view"]["fov_deg"]
-        ball_txt = ("ball in view" if abs(t["ball_angle"]) <= p["view"]["fov_deg"]
-                    else "ball in the blind spot")
+        ball_txt = ("in view" if abs(t["ball_angle"]) <= p["view"]["fov_deg"]
+                    else "in the blind spot")
         p["view_title"] = f"{tag} · 1 s earlier, in 3D, looking towards the ball"
-        p["view_labels"] = {"ball": ball_txt,
-                            t["player_id"]: f"#{t['number']:.0f}, {t['p']:.0%} pass target, "
-                                            f"{t['dist_m']:.1f} m: "
-                                            + ("in view" if seen else "outside the view")}
+        p["view_rings"] = {"ball": "#111111", t["player_id"]: "#111111"}
+        p["view_caption"] = (f"Rings: the ball, {ball_txt}, and #{t['number']:.0f},"
+                             f" the {t['p']:.0%} pass target, {t['dist_m']:.1f} m away, "
+                             + ("in view." if seen else "in the blind spot."))
         why = ("Ball outside their field of view 1 s earlier: better spot out of reach"
                if s["unseen"] else "Ball in view: the better spot was reachable in time")
         when = "at the pass" if s["lead_s"] < 0.05 else f"{s['lead_s']:.1f} s before the pass"

@@ -285,19 +285,14 @@ def plot_hero(path, bold: str, regular: str, tags, panels: list[dict], note: str
                         linespacing=1.4)
             if not with_views:
                 continue
-            vx = fig.add_axes([x, 0.14, w, 0.23])
-            _, anchors = view3d.draw_view(vx, **pnl["view"], camera="ball")
-            vx.text(-vx.get_xlim()[1], 1.06, pnl["view_title"], fontsize=15, fontweight=800,
-                    fontstyle="italic", color=INK, va="bottom")
-            for k, (key, txt) in enumerate(pnl.get("view_labels", {}).items()):
-                if key not in anchors:
-                    continue
-                px, py = anchors[key]
-                tx = float(np.clip(px + (0.5 if px < 0 else -0.5), -2.2, 2.2))
-                vx.annotate(txt, (px, py), xytext=(tx, 0.78 - 0.2 * k), ha="center",
-                            va="bottom", fontsize=12, fontweight=700, color=INK, zorder=600,
-                            arrowprops=dict(arrowstyle="-", color=INK, lw=1.1),
-                            bbox=dict(boxstyle="round,pad=0.25", fc=BG, ec="none", alpha=0.85))
+            vx = fig.add_axes([x, 0.135, w, 0.235])
+            view3d.draw_view(vx, **pnl["view"], camera="ball", rings=pnl.get("view_rings"))
+            vx.annotate(pnl["view_title"], (0, 1), xycoords="axes fraction", xytext=(0, 30),
+                        textcoords="offset points", fontsize=15, fontweight=800,
+                        fontstyle="italic", color=INK, va="bottom")
+            vx.annotate(pnl.get("view_caption", ""), (0, 1), xycoords="axes fraction",
+                        xytext=(0, 6), textcoords="offset points", fontsize=12.5, color=INK2,
+                        va="bottom")
         _legend_pitch(fig, y=0.072 if with_views else 0.085, ncol=4 if with_views else 3,
                       blind=with_views)
         footer(fig, note)

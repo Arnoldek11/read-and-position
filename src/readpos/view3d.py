@@ -50,6 +50,12 @@ class Camera:
         return self.screen(Q)[0], float(Q[0, 2])
 
 
+def _swoop(V, d, C1, T1, u):
+    """Ease from a high wide view along direction `d` (u = 0) to camera (C1, T1) (u = 1)."""
+    e = u * u * (3 - 2 * u)
+    return (1 - e) * (V - 25 * d + [0, 0, 45]) + e * C1, (1 - e) * (V + 10 * d) + e * T1
+
+
 def behind(x: float, y: float, yaw: float, aspect: float, u: float = 1.0,
            vfov_deg: float = 46.0) -> Camera:
     """Camera behind-left of and above the defender, looking along `yaw`. `u` in [0, 1] moves it
@@ -57,13 +63,12 @@ def behind(x: float, y: float, yaw: float, aspect: float, u: float = 1.0,
     V = np.array([x, y, 0.0])
     fw = np.array([np.cos(yaw), np.sin(yaw), 0.0])
     lf = np.array([-fw[1], fw[0], 0.0])
-    e = u * u * (3 - 2 * u)
-    C = (1 - e) * (V - 25 * fw + [0, 0, 45]) + e * (V - 10 * fw + 3 * lf + [0, 0, 8])
-    T = (1 - e) * (V + 10 * fw) + e * (V + 10 * fw - 2 * lf)
+    C, T = _swoop(V, fw, V - 10 * fw + 3 * lf + [0, 0, 8], V + 10 * fw - 2 * lf, u)
     return Camera(C, T, vfov_deg, aspect)
 
 
-def to_ball(x: float, y: float, ball_xy, aspect: float, vfov_deg: float = 46.0) -> Camera:
+def to_ball(x: float, y: float, ball_xy, aspect: float, u: float = 1.0,
+            vfov_deg: float = 46.0) -> Camera:
     """Camera behind-left of and above the defender, looking from them towards the ball, so the
     ball is in frame whether it was in their field of view or in their blind spot."""
     V = np.array([x, y, 0.0])
@@ -71,9 +76,14 @@ def to_ball(x: float, y: float, ball_xy, aspect: float, vfov_deg: float = 46.0) 
     span = max(float(np.linalg.norm(B - V)), 1.0)
     d = (B - V) / span
     lf = np.array([-d[1], d[0], 0.0])
-    C = V - 14 * d + 3 * lf + [0, 0, 11.0]
-    T = V + min(0.4 * span, 9.0) * d - 1.5 * lf
+    C, T = _swoop(V, d, V - 14 * d + 3 * lf + [0, 0, 11.0],
+                  V + min(0.4 * span, 9.0) * d - 1.5 * lf, u)
     return Camera(C, T, vfov_deg, aspect)
+
+
+def ring(ax, cam: Camera, x: float, y: float, color: str, r: float = 1.4, lw: float = 2.6):
+    """A ring on the grass around a player or the ball: marks it without hiding anything."""
+    line(ax, cam, _arc(x, y, r, n=48, z=0.03), color=color, lw=lw, zorder=8)
 
 
 def _clip(Q: np.ndarray) -> np.ndarray:
@@ -213,17 +223,18 @@ def ball(ax, cam: Camera, x: float, y: float):
 
 def draw_view(ax, players: pd.DataFrame, defender_id: int, yaw: float, ball_xy, length: float,
               width: float, fov_deg: float = 100.0, u: float = 1.0, aspect: float | None = None,
-              camera: str = "behind"):
+              camera: str = "behind", rings: dict | None = None):
     """Draw the whole scene into `ax`. `players`: x, y, is_att, player_id, number (attacking
     frame). camera: 'behind' (over the shoulder, along the head direction; `u` animates the
     swoop) or 'frame' (defender and ball side by side). Returns the camera and screen anchors
-    {player_id: above-head point, 'ball': point}."""
+    {player_id: above-head point, 'ball': point}. rings: {player_id or 'ball': colour} draws a
+    ring on the grass around those."""
     if aspect is None:
         bb = ax.get_position()
         fw, fh = ax.figure.get_size_inches()
         aspect = bb.width * fw / (bb.height * fh)
     me = players[players.player_id == defender_id].iloc[0]
-    cam = (to_ball(me.x, me.y, ball_xy, aspect) if camera == "ball"
+    cam = (to_ball(me.x, me.y, ball_xy, aspect, u) if camera == "ball"
            else behind(me.x, me.y, yaw, aspect, u))
     from matplotlib.patches import Rectangle
 
@@ -235,6 +246,12 @@ def draw_view(ax, players: pd.DataFrame, defender_id: int, yaw: float, ball_xy, 
                            zorder=0))
     pitch(ax, cam, length, width)
     vision(ax, cam, me.x, me.y, yaw, fov_deg)
+    for key, colour in (rings or {}).items():
+        if key == "ball" and ball_xy is not None:
+            ring(ax, cam, ball_xy[0], ball_xy[1], colour, r=2.4)
+        elif key in set(players.player_id):
+            r = players[players.player_id == key].iloc[0]
+            ring(ax, cam, r.x, r.y, colour)
     anchors = {}
     for r in players.itertuples():
         if not np.isfinite(r.x):
