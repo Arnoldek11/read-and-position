@@ -80,9 +80,14 @@ h. The unseen share stays in 2–6% of PVL across the whole grid: the qualitativ
 - **A, unseen:** 1925299, frame 412, defender 51043. ETC 32.0 mxG; the best reachable spot
   (1.6 m away) gives 19.9 mxG, so PVL = 12.2 mxG, all of it unseen: at t − 1 s the ball was
   outside the defender's field of view (pose head yaw). Largest unseen-only PVL of the pose run.
-- **B, misplaced:** 1996435, frame 7084, defender 998256. ETC 63.0 mxG; PVL 14.2 mxG for a
-  4.6 m move towards the 27% receiver, ball in view, so none of it is unseen. Chosen among the
-  largest seen PVLs with a move ≥ 2.5 m for legibility.
+- **B, misplaced:** 1996435, frame 21242, defender 26766 (Vriends), the pass before Sydney FC's
+  goal against Adelaide (35'). ETC 38.1 mxG; PVL 24.1 mxG for a 3.5 m move towards Klimala, the
+  55% receiver. At t − 1 s the ball was 11° from his head direction (in view), so none of it is
+  unseen. Klimala was 4.8 m away at 128°, in his blind spot: he watched the ball and lost the
+  runner. The split is decided by the ball, so this counts as misplaced. Chosen because the
+  possession ends in a goal.
+- **3D row:** both moments at t − 1 s, rebuilt from tracking and head yaw with
+  `readpos.view3d` (camera behind the defender, looking towards the ball).
 
 ## Limitations
 
