@@ -39,7 +39,7 @@ from readpos.viz import (
 )
 
 HERO_A = (1925299, 55, 51043)  # largest unseen-only PVL in the pose run
-HERO_B = (1996435, 847, 998256)  # seen, misplaced: large PVL, clear 4.6 m move
+HERO_B = (1996435, 2306, 26766)  # seen, misplaced: Vriends before the Sydney FC goal
 MIN_MINUTES = 120  # tracked (ball-in-play) minutes for the player scatters
 PHASES = {"defending_direct": "Vs direct play", "defending_transition": "Transition",
           "low_block": "Low block", "defending_set_play": "Set play",
@@ -108,10 +108,11 @@ def hero(path, b=HERO_B) -> list[dict]:
         p["title"] = f"{tag} · {what}"
         why = ("Ball outside their field of view 1 s earlier: better spot out of reach"
                if s["unseen"] else "Ball in view: the better spot was reachable in time")
-        p["caption"] = (f"Threat conceded {s['etc_actual'] * 1000:.1f} mxG · a {s['move_m']:.1f} m"
-                        f" move cuts {s['pvl'] * 1000:.1f} mxG\n{why}")
+        when = "at the pass" if s["lead_s"] < 0.05 else f"{s['lead_s']:.1f} s before the pass"
+        p["caption"] = (f"{when.capitalize()}: threat conceded {s['etc_actual'] * 1000:.1f} mxG"
+                        f" · a {s['move_m']:.1f} m move cuts {s['pvl'] * 1000:.1f} mxG\n{why}")
     plot_hero(path, "Two Ways", "to Lose Value Without the Ball",
-              ("A-League 2024/25", "0.6 s before the pass", "Pose matches"), [pa, pb],
+              ("A-League 2024/25", "Pose matches"), [pa, pb],
               note="% = probability that the ball goes to that teammate next (pose model). "
                    "mxG = thousandths of an expected goal: 10 mxG = 0.01 xG, i.e. a 1% chance "
                    "of a goal.")

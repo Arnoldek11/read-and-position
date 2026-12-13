@@ -13,10 +13,11 @@ matches, body pose for two of them.
 
 ![Two ways a defender loses value](reports/final/fig1_hero.png)
 
-*Figure 1. Two defenders (green), 0.6 s before a pass. %: probability each pass is the next
-action. Dashed ring: the ghost, the best spot reachable in 1 s. Cone: field of view 1 s earlier.
-A could have cut 12.2 mxG, but the ball was behind them: **unseen**. B saw the ball and stood
-4.6 m from a spot worth 14.2 mxG: **misplaced**.*
+*Figure 1. Two defenders (green). %: probability each pass is the next action. Dashed ring:
+the ghost, best spot reachable in 1 s. Cone: field of view 1 s earlier. A, 0.6 s before a
+pass, could cut 12.2 mxG, but the ball was behind them: **unseen**. B, Vriends at the pass
+before a Sydney FC goal, saw the ball and stood 3.5 m from a spot worth
+24.1 mxG: **misplaced**.*
 
 ## Why this problem
 
