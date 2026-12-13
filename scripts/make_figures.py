@@ -27,6 +27,7 @@ from readpos.paths import reports_dir
 from readpos.predict import feature_table
 from readpos.threat import fit_threat_model
 from readpos.viz import (
+    HERO_PANEL_ASPECT,
     fit_window,
     plot_bars,
     plot_defender_scatter,
@@ -82,7 +83,8 @@ def panel(mid: int, sid: int, did: int, model, rep) -> dict:
     big = cands[(cands.is_shot == 0) & (cands.p >= 0.03)]
     xs = np.r_[cx, big.x, info["actual_x"], info["ghost_x"], ball0[0]]
     ys = np.r_[cy, big.y, info["actual_y"], info["ghost_y"], ball0[1]]
-    window = fit_window(xs, ys, m.meta.pitch_length, m.meta.pitch_width, aspect=1.0)
+    window = fit_window(xs, ys, m.meta.pitch_length, m.meta.pitch_width,
+                        aspect=HERO_PANEL_ASPECT, min_w=46.0)
     move = float(np.hypot(info["ghost_x"] - info["actual_x"], info["ghost_y"] - info["actual_y"]))
     h = {**info, "yaw": float(yaw[0]), "number": float(num.get(did, np.nan))}
     frame = dict(snap=snap[["x", "y", "is_att", "player_id", "number"]], cands=cands,
@@ -110,8 +112,9 @@ def hero(path, b=HERO_B) -> list[dict]:
                         f" move cuts {s['pvl'] * 1000:.1f} mxG\n{why}")
     plot_hero(path, "Two Ways", "to Lose Value Without the Ball",
               ("A-League 2024/25", "0.6 s before the pass", "Pose matches"), [pa, pb],
-              note="% = probability that this pass is the next action (pose model). "
-                   "1 mxG = 0.001 expected goals.")
+              note="% = probability that the ball goes to that teammate next (pose model). "
+                   "mxG = thousandths of an expected goal: 10 mxG = 0.01 xG, i.e. a 1% chance "
+                   "of a goal.")
     return [pa["stats"], pb["stats"]]
 
 

@@ -229,7 +229,7 @@ def fit_window(xs, ys, length: float, width: float, aspect: float = 1.1, pad: fl
     return (cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2)
 
 
-def _legend_pitch(fig, y=0.075):
+def _legend_pitch(fig, y=0.075, ncol=6):
     from matplotlib.lines import Line2D
 
     h = [Line2D([], [], marker="o", ls="", color=DARK, mec=BG, ms=10, label="attackers"),
@@ -238,10 +238,18 @@ def _legend_pitch(fig, y=0.075):
                 label="defender evaluated"),
          Line2D([], [], marker="o", ls="", mfc=BG, mec=GREEN, ms=10, mew=1.8,
                 label="ghost: best spot reachable in 1 s"),
-         Line2D([], [], color=DARK, lw=4, alpha=0.5, label="next pass · % = probability"),
-         Line2D([], [], color=GREEN, lw=7, alpha=0.2, label="field of view 1 s earlier")]
-    fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, y), ncol=6, frameon=False,
-               fontsize=11, labelcolor=INK, handletextpad=0.5, columnspacing=1.5)
+         Line2D([], [], color=DARK, lw=4, alpha=0.5,
+                label="possible pass · % = probability it is the next action"),
+         Line2D([], [], color=GREEN, lw=7, alpha=0.2,
+                label="field of view 1 s earlier (head direction)")]
+    fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, y), ncol=ncol,
+               frameon=False, fontsize=12.5, labelcolor=INK, handletextpad=0.6,
+               columnspacing=2.2)
+
+
+HERO_SIZE = (17.6, 9.9)  # 16:9, larger canvas so players are not crowded
+HERO_BOTTOM = 0.2
+HERO_PANEL_ASPECT = 1.4  # pitch window width / height, matches the panel shape
 
 
 def plot_hero(path, bold: str, regular: str, tags, panels: list[dict], note: str = ""):
@@ -249,19 +257,19 @@ def plot_hero(path, bold: str, regular: str, tags, panels: list[dict], note: str
     import matplotlib.pyplot as plt
 
     with plt.rc_context(rc()):
-        fig = _new((W, H + 0.6))
+        fig = _new(HERO_SIZE)
         top = header(fig, bold, regular, tags)
         n = len(panels)
-        gap, left = 0.03, 0.045
+        gap, left = 0.05, 0.045
         w = (0.91 - gap * (n - 1)) / n
         for i, pnl in enumerate(panels):
-            ax = fig.add_axes([left + i * (w + gap), 0.13, w, top - 0.29])
+            ax = fig.add_axes([left + i * (w + gap), HERO_BOTTOM, w, top - HERO_BOTTOM - 0.12])
             draw_frame(ax, **pnl["frame"])
-            ax.text(0, 1.15, pnl["title"], transform=ax.transAxes, fontsize=17, fontweight=800,
+            ax.text(0, 1.13, pnl["title"], transform=ax.transAxes, fontsize=20, fontweight=800,
                     fontstyle="italic", color=INK, va="bottom")
-            ax.text(0, 1.015, pnl["caption"], transform=ax.transAxes, fontsize=11.5,
-                    color=INK2, va="bottom", linespacing=1.35)
-        _legend_pitch(fig)
+            ax.text(0, 1.015, pnl["caption"], transform=ax.transAxes, fontsize=13,
+                    color=INK2, va="bottom", linespacing=1.4)
+        _legend_pitch(fig, y=0.085, ncol=3)
         footer(fig, note)
         _save(fig, path)
 
