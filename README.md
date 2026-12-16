@@ -1,7 +1,7 @@
 # Read & Position
 
 Arnold Pienczykowski & Michel Dascaleac · SkillCorner × PySport Analytics Cup 2.0 · Football ·
-Defensive positioning · **Video:** [3 minutes on YouTube](VIDEO_LINK)
+Defensive positioning · **Video:** [3 minutes on YouTube](https://youtu.be/e9uRNjc7HUs)
 
 ## What we did
 
